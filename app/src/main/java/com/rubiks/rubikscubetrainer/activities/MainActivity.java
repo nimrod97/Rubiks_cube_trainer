@@ -1,174 +1,92 @@
 package com.rubiks.rubikscubetrainer.activities;
 
+import com.rubiks.rubikscubetrainer.PlayerApi;
 
-import android.annotation.SuppressLint;
 import android.content.Intent;
 import android.os.Bundle;
-import android.util.Log;
 import android.view.View;
-import android.widget.ImageView;
+import android.widget.Button;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.google.android.gms.auth.api.signin.GoogleSignIn;
-import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
-import com.google.android.gms.auth.api.signin.GoogleSignInClient;
-import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
-import com.google.android.gms.common.SignInButton;
-import com.google.android.gms.common.api.ApiException;
-import com.google.android.gms.tasks.Task;
 import com.rubiks.rubikscubetrainer.R;
 
-import org.jetbrains.annotations.NotNull;
-
 import java.io.IOException;
-import java.util.concurrent.TimeUnit;
 
 import okhttp3.Call;
 import okhttp3.Callback;
 import okhttp3.FormBody;
-import okhttp3.OkHttpClient;
 import okhttp3.Request;
-import okhttp3.RequestBody;
 import okhttp3.Response;
 
-// This activity is responsible for the opening screen of the app and the users
-// log in to the app via in this activity.
-// The suitable layout for it is the 'activity_main'
-
 public class MainActivity extends AppCompatActivity {
-
-    private TextView welcomeMessage;
     private TextView signInMessage;
-    private SignInButton signInButton;
-    private GoogleSignInClient mGoogleSignInClient;
-    private ImageView img;
-    private static final int RC_SIGN_IN = 0;
-    private String username;
-    private OkHttpClient okHttpClient;
-
+    private Button signInButton;
+    private Call registration;
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
-        welcomeMessage = findViewById(R.id.welcome_message);
         signInMessage = findViewById(R.id.signin_text);
         signInButton = findViewById(R.id.signin);
-        img = findViewById(R.id.cube_pic);
-        okHttpClient = new OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build();
-        GoogleSignInOptions gso = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-                .requestEmail()
-                .build();
-        mGoogleSignInClient = GoogleSignIn.getClient(this, gso);
-        signInButton.setOnClickListener(new View.OnClickListener() {
+        signInButton.setOnClickListener(view -> register());
+        findViewById(R.id.practice_offline).setOnClickListener(view -> openPractice());
+        register();
+    }
+
+    private void openPractice() {
+        startActivity(new Intent(this, PlayingOptionsActivity.class));
+        finish();
+    }
+
+    private void showRetry(int message) {
+        signInMessage.setText(message);
+        signInButton.setVisibility(View.VISIBLE);
+    }
+
+    private void register() {
+        String name = PlayerApi.name(this);
+        signInButton.setVisibility(View.INVISIBLE);
+        signInMessage.setText(R.string.connecting);
+        FormBody form = new FormBody.Builder().add("username", name).build();
+        Request request = new Request.Builder()
+                .url(getString(R.string.SERVER_URL) + "/register_to_DB").post(form).build();
+        if (registration != null) registration.cancel();
+        registration = PlayerApi.client(this).newCall(request);
+        registration.enqueue(new Callback() {
             @Override
-            public void onClick(View view) {
-                if (view.getId() == R.id.signin) {
-                    signIn();
+            public void onFailure(@NonNull Call call, @NonNull IOException error) {
+                completeRegistration(call, false);
+            }
+
+            @Override
+            public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
+                try (Response reply = response) {
+                    String body = reply.isSuccessful() && reply.body() != null ? reply.body().string() : "";
+                    completeRegistration(call, body.equals("profile ready"));
+                } catch (IOException e) {
+                    completeRegistration(call, false);
                 }
             }
         });
-
     }
 
-    private void signIn() {
-        Intent signInIntent = mGoogleSignInClient.getSignInIntent();
-        startActivityForResult(signInIntent, RC_SIGN_IN);
-    }
-
-    @Override
-    public void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == RC_SIGN_IN) {
-            Task<GoogleSignInAccount> task = GoogleSignIn.getSignedInAccountFromIntent(data);
-            handleSignInResult(task);
-        }
-    }
-
-    private void handleSignInResult(Task<GoogleSignInAccount> completedTask) {
-        try {
-            GoogleSignInAccount account = completedTask.getResult(ApiException.class);
-            if (account != null)
-                username = account.getDisplayName();
-            RequestBody formbody = new FormBody.Builder()
-                    .add("username", username)
-                    .build();
-            Request request = new Request.Builder().url(getString(R.string.SERVER_URL) + "/register_to_DB")
-                    .post(formbody)
-                    .build();
-            okHttpClient.newCall(request).enqueue(new Callback() {
-                @Override
-                public void onFailure(@NonNull Call call, @NonNull IOException e) {
-                    runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            Toast.makeText(getApplicationContext(), "server down", Toast.LENGTH_SHORT).show();
-                        }
-                    });
-                }
-
-                @Override
-                public void onResponse(@NonNull Call call, @NonNull Response response) {
-                    runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            response.body().close();
-                        }
-                    });
-                }
-            });
-            Toast.makeText(this, "Sign-in Successfully", Toast.LENGTH_SHORT).show();
-            Intent intent = new Intent(this, PlayingOptionsActivity.class);
-            intent.putExtra("username", username);
-            startActivity(intent);
-        } catch (ApiException e) {
-            Log.w("Error", "signInResult:failed code=" + e.getStatusCode());
-        }
-    }
-
-    @Override
-    protected void onStart() {
-        super.onStart();
-        // http request for waking the server up
-        Request request = new Request.Builder().url(getString(R.string.SERVER_URL) + "/").build();
-        okHttpClient.newCall(request).enqueue(new Callback() {
-            @Override
-            public void onFailure(@NotNull Call call, @NotNull IOException e) {
-                runOnUiThread(new Runnable() {
-                    @SuppressLint("SetTextI18n")
-                    @Override
-                    public void run() {
-                        Toast.makeText(MainActivity.this, "server down", Toast.LENGTH_SHORT).show();
-                    }
-                });
-            }
-
-            @Override
-            public void onResponse(@NotNull Call call, @NotNull Response response) throws IOException {
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        response.close();
-                        GoogleSignInAccount account = GoogleSignIn.getLastSignedInAccount(getApplicationContext());
-                        if (account != null) {
-                            username = account.getDisplayName();
-                            Toast.makeText(getApplicationContext(), "User already Signed-in", Toast.LENGTH_SHORT).show();
-                            Intent intent = new Intent(getApplicationContext(), PlayingOptionsActivity.class);
-                            intent.putExtra("username", username);
-                            startActivity(intent);
-
-                        } else {
-                            signInMessage.setText("Click to Sign-in");
-                            signInButton.setVisibility(View.VISIBLE);
-                        }
-                    }
-                });
+    private void completeRegistration(Call call, boolean success) {
+        runOnUiThread(() -> {
+            if (registration != call || isDestroyed() || isFinishing()) return;
+            if (success) {
+                openPractice();
+            } else {
+                showRetry(R.string.registration_failed);
             }
         });
-
     }
 
+    @Override
+    protected void onDestroy() {
+        if (registration != null) registration.cancel();
+        super.onDestroy();
+    }
 }

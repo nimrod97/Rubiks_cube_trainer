@@ -19,55 +19,35 @@ public class GLView extends GLSurfaceView {
 
     public GLView(Context context, AttributeSet attr) {
         super(context, attr);
-        if (context.getClass().toString().endsWith("PlayingWithScannedCube"))
+        if (context instanceof com.rubiks.rubikscubetrainer.scanning.PlayingWithScannedCube)
             mode = 1;
-        else if (context.getClass().toString().endsWith("CubeFromDB"))
+        else if (context instanceof com.rubiks.rubikscubetrainer.db.CubeFromDB)
             mode = 2;
-        else
-            mode = 0;
-
-        if (glrenderer != null) return;
-        glrenderer = new GLRenderer(getResources().getDisplayMetrics().widthPixels,
-                getResources().getDisplayMetrics().heightPixels, context, mode);
+        glrenderer = new GLRenderer(640, 480, context, mode);
+        setGLWrapper(MatrixTrackingGL::new);
+        setPreserveEGLContextOnPause(true);
         setRenderer(glrenderer);
-        setGLWrapper(new GLWrapper() {
-
-            @Override
-            public GL wrap(GL gl) {
-                return new MatrixTrackingGL(gl);
-            }
-        });
     }
 
     public GLView(Context context) {
-        super(context);
-        if (context.getClass().toString().endsWith("PlayingWithScannedCube"))
-            mode = 1;
-        else
-            mode = 0;
-        if (glrenderer != null) return;
-        glrenderer = new GLRenderer(getResources().getDisplayMetrics().widthPixels,
-                getResources().getDisplayMetrics().heightPixels, context, mode);
-        setRenderer(glrenderer);
-        setGLWrapper(new GLWrapper() {
+        this(context, null);
+    }
 
-            @Override
-            public GL wrap(GL gl) {
-                return new MatrixTrackingGL(gl);
-            }
-        });
+    public boolean cubeReady() {
+        Cube cube = glrenderer.getCube();
+        return cube != null && cube.isIdle();
     }
 
     public void mix() {
-        glrenderer.mix();
+        if (cubeReady()) glrenderer.mix();
     }
 
     public void cancelMove() {
-        glrenderer.cancelMove();
+        if (cubeReady()) glrenderer.cancelMove();
     }
 
     public boolean onTouchEvent(final MotionEvent event) {
-        glrenderer.handleTouch(event);
+        if (glrenderer.getCube() != null) glrenderer.handleTouch(event);
         return true;
     }
 

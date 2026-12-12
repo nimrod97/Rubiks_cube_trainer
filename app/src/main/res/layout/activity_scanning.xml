@@ -1,63 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:opencv="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:layoutDirection="rtl"
-    android:orientation="horizontal"
-    tools:context=".scanning.ScanningActivity">
-
-    <org.opencv.android.JavaCameraView
-        android:id="@+id/javaCameraView"
-        android:layout_width="fill_parent"
-        android:layout_height="fill_parent"
-        android:visibility="visible"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="1.0"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.0"
-        opencv:camera_id="any" />
-
-    <ImageButton
-        android:id="@+id/saveFaceButton"
-        android:layout_width="105dp"
-        android:layout_height="80dp"
-        android:layout_marginTop="220dp"
-        android:layout_marginEnd="5dp"
-        android:background="@android:color/white"
-        android:scaleType="fitCenter"
-        android:src="@drawable/ic_take_picture"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0.11"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.713"
-        tools:ignore="SpeakableTextPresentCheck" />
-
-    <TextView
-        android:id="@+id/face_text"
-        android:layout_width="105dp"
-        android:layout_height="30dp"
-        android:layout_marginBottom="9dp"
-        android:autoSizeMaxTextSize="80sp"
-        android:autoSizeMinTextSize="20sp"
-        android:autoSizeTextType="uniform"
-        android:background="@color/white"
-        android:text=""
-        android:textAlignment="center"
-        android:textColor="@color/black"
-        android:textStyle="bold"
-        app:layout_constraintBottom_toTopOf="@+id/saveFaceButton"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0.111"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.988" />
-
-
-</androidx.constraintlayout.widget.ConstraintLayout>
+<com.rubiks.rubikscubetrainer.GameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:fitsSystemWindows="true" android:background="#F6F7F8">
+    <org.opencv.android.JavaCameraView android:id="@+id/javaCameraView" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="3" />
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="2" android:fillViewport="true">
+        <LinearLayout android:orientation="vertical" android:gravity="center" android:padding="12dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <TextView android:id="@+id/face_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:gravity="center" android:textSize="18sp" android:textColor="#172438" android:padding="4dp" />
+            <TextView android:id="@+id/scan_hint" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:gravity="center" android:textSize="18sp" android:textColor="#172438" android:padding="4dp" />
+            <Button android:id="@+id/saveFaceButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Capture face" />
+            <Button android:id="@+id/retake_face" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Retake previous face" />
+        </LinearLayout>
+    </ScrollView>
+</com.rubiks.rubikscubetrainer.GameLayout>

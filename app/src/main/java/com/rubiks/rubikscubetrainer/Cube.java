@@ -1,7 +1,5 @@
 package com.rubiks.rubikscubetrainer;
 
-import com.rubiks.rubikscubetrainer.activities.CubeGLActivity;
-import com.rubiks.rubikscubetrainer.scanning.PlayingWithScannedCube;
 
 import org.json.JSONException;
 
@@ -28,7 +26,7 @@ public class Cube {
 	private float rotateAngle; // current angle of rotation
 	private float sizeOfQuad;
 	private float sizeGl; // the size of +side projection on any axis
-	private char status; //  N - normal status, R - rotating, A - autorotating,  C - canceling moves
+	private volatile char status; //  N - normal status, R - rotating, A - autorotating,  C - canceling moves
 	private boolean isClockWise;
 	private int rotSide;
 	private int dimOfCube; // the dimension of the cube
@@ -449,16 +447,23 @@ public class Cube {
 		}
 	}
 
-	protected void endRotate() {
-		if (status != 'A' && status != 'C') {
-			status = 'N';
-		}
+	protected synchronized void endRotate() {
+        int finishedSide = rotSide;
+
 		if (status != 'C' && status != 'A') {
 			madeMoves.add(new Pair(rotSide, isClockWise));
 		}
 		rotateAngle = 0;
 		rotate(rotSide, isClockWise);
-		rotSide = -1;
+        rotSide = -1;
+        if (status == 'R') {
+            if (repeatQuarterTurn) {
+                repeatQuarterTurn = false;
+                rotSide = finishedSide;
+            } else {
+                status = 'N';
+            }
+        }
 	}
 
 	protected void rotate(int rotSide, boolean isClockWise) {
@@ -632,33 +637,25 @@ public class Cube {
 
 	public List<String> getColors() {
 		List<String> colors = new ArrayList<>();
-		int length = this.parts.size();
-		for (int i = 0; i < length; i++) {
-			switch (this.parts.get(i).getRectangle().getTextureId()) {
-				case 1:
-					colors.add("W");
-					break;
-				case 2:
-					colors.add("Y");
-					break;
-				case 3:
-					colors.add("B");
-					break;
-				case 4:
-					colors.add("G");
-					break;
-				case 5:
-					colors.add("R");
-					break;
-				default:
-					colors.add("O");
-					break;
-			}
-		}
+        Map<Integer, String> lookup = new HashMap<>();
+        lookup.put(textures.getTextureIdforResource(GLRenderer.WHITE), "W");
+        lookup.put(textures.getTextureIdforResource(GLRenderer.YELLOW), "Y");
+        lookup.put(textures.getTextureIdforResource(GLRenderer.BLUE), "B");
+        lookup.put(textures.getTextureIdforResource(GLRenderer.GREEN), "G");
+        lookup.put(textures.getTextureIdforResource(GLRenderer.RED), "R");
+        lookup.put(textures.getTextureIdforResource(GLRenderer.ORANGE), "O");
+        for (Part part : parts) colors.add(lookup.get(part.getRectangle().getTextureId()));
 		return colors;
 	}
 
-	public void beginRotate(String step) {
+	public boolean isIdle() {
+		return status == 'N';
+	}
+
+	private boolean repeatQuarterTurn;
+
+	public synchronized void beginRotate(String step) {
+		if (!isIdle()) return;
 		int side = -1;
 		boolean isClockWise = true;
 		switch (step) {
@@ -735,20 +732,8 @@ public class Cube {
 				isClockWise = true;
 		}
 
-		beginRotate(side, isClockWise);
-		// if the step contains the char 2 we need to perform the step twice
-		if (step.contains("2")) {
-			try {
-				if (CubeGLActivity.rotationSpeed == 0)
-					Thread.sleep(PlayingWithScannedCube.rotationSpeed / 2);
-				else
-					Thread.sleep(CubeGLActivity.rotationSpeed / 2);
-			} catch (InterruptedException e) {
-				e.printStackTrace();
-			}
-			beginRotate(side, isClockWise);
-		}
-
+        repeatQuarterTurn = step.endsWith("2");
+        beginRotate(side, isClockWise);
 	}
 
 

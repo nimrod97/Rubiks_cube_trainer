@@ -16,6 +16,7 @@ import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
+import com.rubiks.rubikscubetrainer.PlayerApi;
 import com.rubiks.rubikscubetrainer.R;
 import com.rubiks.rubikscubetrainer.activities.CubeGLActivity;
 import com.rubiks.rubikscubetrainer.activities.PlayingOptionsActivity;
@@ -38,7 +39,7 @@ public class HomeFragment extends Fragment {
         scan = view.findViewById(R.id.scan_button);
         play = view.findViewById(R.id.play_in_the_app_button);
         text = view.findViewById(R.id.username);
-        text.setText("Welcome, " + PlayingOptionsActivity.username + "!");
+        text.setText("Welcome, " + PlayerApi.name(requireContext()) + "!");
 
         scan.setOnClickListener(new View.OnClickListener() {
             @Override

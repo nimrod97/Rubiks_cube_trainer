@@ -1,5 +1,7 @@
 package com.rubiks.rubikscubetrainer.db;
 
+import com.rubiks.rubikscubetrainer.PlayerApi;
+
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
@@ -58,8 +60,8 @@ public class ToughestCubes extends AppCompatActivity {
         third_btn = findViewById(R.id.button_third);
         fourth_btn = findViewById(R.id.button_fourth);
         fifth_btn = findViewById(R.id.button_fifth);
-        OkHttpClient okHttpClient = new OkHttpClient();
-        Request request = new Request.Builder().url(getString(R.string.SERVER_URL) + "/toughest_cubes?method=" + SolvingMethodsList.chosenMethod).build();
+        OkHttpClient okHttpClient = PlayerApi.client(this);
+        Request request = new Request.Builder().url(getString(R.string.SERVER_URL) + "/toughest_cubes?method=" + android.net.Uri.encode(SolvingMethodsList.chosenMethod)).build();
         okHttpClient.newCall(request).enqueue(new Callback() {
             @Override
             public void onFailure(@NotNull Call call, @NotNull IOException e) {
