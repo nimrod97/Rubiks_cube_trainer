@@ -18,8 +18,18 @@ public class CubeFromDB extends FragmentActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        colors = getIntent().getStringArrayExtra("colors");
         setContentView(R.layout.activity_cube_from_db);
         glview = findViewById(R.id.glview);
-        colors = getIntent().getStringArrayExtra("colors");
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        glview.onResume();
+    }
+
+    @Override protected void onPause() {
+        glview.onPause();
+        super.onPause();
     }
 }

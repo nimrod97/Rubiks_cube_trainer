@@ -22,7 +22,7 @@
             android:id="@+id/logout_id"
             android:checkable="true"
             android:icon="@drawable/ic_logout"
-            android:title="Log Out" />
+            android:title="Exit" />
     </group>
 
 </menu>

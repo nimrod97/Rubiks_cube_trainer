@@ -4,22 +4,21 @@ import static org.opencv.core.Core.mean;
 import static org.opencv.imgproc.Imgproc.putText;
 import static org.opencv.imgproc.Imgproc.rectangle;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.pm.PackageManager;
 import android.content.Intent;
 import android.os.Bundle;
-import android.util.Log;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.ImageButton;
+import android.widget.Button;
 import android.widget.TextView;
 
 import com.rubiks.rubikscubetrainer.R;
 
-import org.opencv.android.BaseLoaderCallback;
 import org.opencv.android.CameraBridgeViewBase;
 import org.opencv.android.CameraBridgeViewBase.CvCameraViewListener2;
 import org.opencv.android.JavaCameraView;
-import org.opencv.android.LoaderCallbackInterface;
 import org.opencv.android.OpenCVLoader;
 import org.opencv.core.Mat;
 import org.opencv.core.Point;
@@ -38,22 +37,32 @@ import java.util.Map;
 
 public class ScanningActivity extends Activity implements CvCameraViewListener2 {
     private JavaCameraView camera;
-    private BaseLoaderCallback baseLoaderCallback;
     private Mat mRgba;
-    private Point textDrawPoint, arrowDrawPoint;
     private Scalar colorText = new Scalar(0, 0, 0, 255);
-    private ImageButton saveFaceButton;
+    private Button saveFaceButton;
+    private Button retake;
+    private TextView hint;
+    private final ScanSession scan = new ScanSession();
     private TextView faceText;
 
-    private int thicknessRect = 13, sizeRect = 125;
+    private int thicknessRect = 13;
     private ArrayList<Square> squares;
-    private int squareLayoutDistance = 200;
+    private static final String[] GUIDANCE = {
+            "Choose a front and a top. Match the nine stickers to the squares.",
+            "Keep the original top up. Turn the whole cube to show its left face.",
+            "Keep the same top up. Turn the cube again to show its back.",
+            "Keep the same top up. Turn once more to show its right face.",
+            "Return to the front, then tip the cube to show the top. Keep the original back at the upper edge.",
+            "Return to the front, then tip the cube to show the bottom. Keep the original front at the upper edge."
+    };
+    private String previousSample;
+    private volatile String sampledColors;
     private Point[] squareLocations = {
             new Point(-1, -1), new Point(0, -1), new Point(1, -1),
             new Point(-1, 0), new Point(0, 0), new Point(1, 0),
             new Point(-1, 1), new Point(0, 1), new Point(1, 1)};
     public static Map<String, List<Character>> faces = new HashMap<>();
-    private int index = 0;
+
     private long timeOffset; // every 200ms we look in new frame for processing colors
 
     @Override
@@ -63,8 +72,18 @@ public class ScanningActivity extends Activity implements CvCameraViewListener2 
         setContentView(R.layout.activity_scanning);
         saveFaceButton = findViewById(R.id.saveFaceButton);
         faceText = findViewById(R.id.face_text);
+        hint = findViewById(R.id.scan_hint);
+        retake = findViewById(R.id.retake_face);
+        ArrayList<String> saved = savedInstanceState == null ? null : savedInstanceState.getStringArrayList("faces");
+        if (saved != null) for (String face : saved) scan.capture(face);
+        retake.setOnClickListener(view -> {
+            scan.back();
+            sampledColors = null;
+            updatePrompt();
+        });
+        updatePrompt();
+        faces.clear();
         camera = findViewById(R.id.javaCameraView);
-        camera.setCameraPermissionGranted();
         camera.setCvCameraViewListener(this);
         saveFaceButton.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -80,6 +99,9 @@ public class ScanningActivity extends Activity implements CvCameraViewListener2 
         mRgba = inputFrame.rgba();
         if (squares == null) {
             Point tempCenter = new Point(mRgba.width() / 2, mRgba.height() / 2);
+            int span = Math.min(mRgba.width(), mRgba.height());
+            int squareLayoutDistance = Math.min(200, span / 3);
+            int sizeRect = Math.max(1, squareLayoutDistance * 5 / 8);
             squares = new ArrayList<>();
             for (Point squareLocation : squareLocations) {
                 squares.add(new Square(new Point(squareLocation.x * squareLayoutDistance + tempCenter.x, squareLocation.y * squareLayoutDistance + tempCenter.y), sizeRect));
@@ -92,12 +114,19 @@ public class ScanningActivity extends Activity implements CvCameraViewListener2 
     }
 
     private void processColor() {
-        Scalar tmpColor;
+        StringBuilder colors = new StringBuilder(9);
         for (Square s : squares) {
             Mat rectRgba = mRgba.submat(s.getRect());
-            tmpColor = mean(rectRgba);
-            s.setColorRgb(tmpColor);
+            try {
+                s.setColorRgb(mean(rectRgba));
+                colors.append(s.getColor());
+            } finally {
+                rectRgba.release();
+            }
         }
+        String current = colors.toString();
+        sampledColors = current.equals(previousSample) ? current : null;
+        previousSample = current;
         timeOffset = System.currentTimeMillis();
 
     }
@@ -109,63 +138,43 @@ public class ScanningActivity extends Activity implements CvCameraViewListener2 
             Scalar showColor = charToRGB(s.getColor());
             rectangle(mRgba, s.getTopLeftPoint(), s.getBottomRightPoint(), colorText, thicknessRect + 7);
             rectangle(mRgba, s.getTopLeftPoint(), s.getBottomRightPoint(), showColor, thicknessRect);
-            textDrawPoint = new Point(s.getCenter().x - 100, s.getCenter().y);
-            putText(mRgba, s.getColor(), textDrawPoint, 1, 6, colorText, 8);
+            Point textDrawPoint = new Point(s.getTopLeftPoint().x, s.getCenter().y);
+            putText(mRgba, s.getColor(), textDrawPoint, 1, Math.max(1, mRgba.height() / 180.0), colorText, 3);
         }
 
-        // guiding the user which face he has to scan right now
-        if (index == 0) {
-            faceText.setText("front");
-        } else if (index == 1) {
-            faceText.setText("left");
-        } else if (index == 2) {
-            faceText.setText("back");
-        } else if (index == 3) {
-            faceText.setText("right");
-        } else if (index == 4) {
-            faceText.setText("top");
-        } else {
-            faceText.setText("bottom");
-        }
     }
 
-    // save each scanned face in the dictionary
     void saveFaceColors() {
-        String key;
-        String tempString = "";
-        for (int i = 0; i < squares.size(); i++) {
-            Square s = squares.get(i);
-            tempString += s.getColor();
-        }
-        if (tempString.contains("n")) {
+        String colors = sampledColors;
+        String issue = scan.capture(colors);
+        if (issue != null) {
+            hint.setText(issue);
             return;
         }
-
-        if (index == 0)
-            key = "front";
-        else if (index == 1)
-            key = "left";
-        else if (index == 2)
-            key = "back";
-        else if (index == 3)
-            key = "right";
-        else if (index == 4)
-            key = "top";
-        else
-            key = "bottom";
-        List<Character> temp = new ArrayList<>();
-        for (char c : tempString.toCharArray())
-            temp.add(c);
-        faces.put(key, temp);
-        index++;
-        if (index == 6) {
-            Intent intent = new Intent(ScanningActivity.this, PlayingWithScannedCube.class);
-            startActivity(intent);
+        sampledColors = null;
+        if (scan.size() == ScanSession.FACES.length) {
+            saveFaceButton.setEnabled(false);
+            Intent review = new Intent(this, PlayingWithScannedCube.class);
+            review.putStringArrayListExtra("faces", scan.snapshot());
+            startActivity(review);
             finish();
+        } else {
+            updatePrompt();
         }
-
     }
 
+    private void updatePrompt() {
+        int step = scan.size();
+        if (step == ScanSession.FACES.length) return;
+        faceText.setText(getString(R.string.scan_step, step + 1, ScanSession.FACES[step]));
+        hint.setText(GUIDANCE[step]);
+        retake.setVisibility(step == 0 ? View.GONE : View.VISIBLE);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putStringArrayList("faces", scan.snapshot());
+    }
 
     Scalar charToRGB(String color) {
         Scalar showColor;
@@ -210,6 +219,10 @@ public class ScanningActivity extends Activity implements CvCameraViewListener2 
 
     @Override
     public void onCameraViewStarted(int width, int height) {
+        squares = null;
+        sampledColors = null;
+        previousSample = null;
+        timeOffset = 0;
     }
 
     public void onCameraViewStopped() {
@@ -218,28 +231,16 @@ public class ScanningActivity extends Activity implements CvCameraViewListener2 
     @Override
     public void onResume() {
         super.onResume();
-        if (OpenCVLoader.initDebug()) {
-            Log.d("OPENCV", "OpenCV loaded successfully");
-            baseLoaderCallback = new BaseLoaderCallback(this) {
-                @Override
-                public void onManagerConnected(int status) {
-                    switch (status) {
-                        case LoaderCallbackInterface.SUCCESS: {
-                            Log.d("OPENCV", "OPENCV loaded successfully");
-                            camera.enableView();
-                        }
-                        break;
-                        default: {
-                            super.onManagerConnected(status);
-                            Log.d("OPENCV", "OPENCV not loaded");
-                        }
-                        break;
-                    }
-                }
-            };
-            baseLoaderCallback.onManagerConnected(BaseLoaderCallback.SUCCESS);
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            hint.setText("Allow camera access to scan. Go back and open the scanner again.");
+            saveFaceButton.setEnabled(false);
+        } else if (OpenCVLoader.initLocal()) {
+            camera.setCameraPermissionGranted();
+            saveFaceButton.setEnabled(true);
+            camera.enableView();
         } else {
-            Log.d("OPENCV", "Error in loading OpenCV");
+            hint.setText("Camera scanning could not start. Reopen the scanner or practice with a virtual cube.");
+            saveFaceButton.setEnabled(false);
         }
 
     }

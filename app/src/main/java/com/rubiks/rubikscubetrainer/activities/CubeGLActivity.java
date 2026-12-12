@@ -1,5 +1,7 @@
 package com.rubiks.rubikscubetrainer.activities;
 
+import com.rubiks.rubikscubetrainer.PlayerApi;
+
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -37,20 +39,20 @@ import okhttp3.Response;
 
 public class CubeGLActivity extends FragmentActivity {
     private GLView glview;
-    public static ImageView undoBtn;
-    public static Button shuffleBtn;
-    public static Button solveBtn;
-    public static Button replayBtn;
-    public static Button backToHomeBtn;
-    public static ImageView playBtn;
-    public static ImageView pauseBtn;
-    public static SeekBar slider;
-    public static TextView sliderText;
+    public ImageView undoBtn;
+    public Button shuffleBtn;
+    public Button solveBtn;
+    public Button replayBtn;
+    public Button backToHomeBtn;
+    public ImageView playBtn;
+    public ImageView pauseBtn;
+    public SeekBar slider;
+    public TextView sliderText;
     private TextView solvingNotations;
-    public static TextView solveAloneGreeting;
+    public TextView solveAloneGreeting;
     private OkHttpClient okHttpClient;
     private boolean isPaused;
-    public static int rotationSpeed;
+    private int rotationSpeed;
     private String solvingMethod;
     private volatile int stepIndex;
     private String[] steps;
@@ -73,12 +75,12 @@ public class CubeGLActivity extends FragmentActivity {
         sliderText = findViewById(R.id.slider_text);
         solvingNotations = findViewById(R.id.solve_notations);
         solveAloneGreeting = findViewById(R.id.solve_alone_greeting);
-        okHttpClient = new OkHttpClient();
+        okHttpClient = PlayerApi.client(this);
         undoBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
                 if (glview.getGlrenderer().getSolveFlag()) {
-                    if (stepIndex >= 1) {
+                    if (stepIndex >= 1 && glview.cubeReady()) {
                         String s = steps[stepIndex - 1];
                         s = s.replace(" ", "");
                         StringBuilder lastStep = new StringBuilder(s);
@@ -90,32 +92,8 @@ public class CubeGLActivity extends FragmentActivity {
                         }
 
                         stepIndex--;
-                        runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
-                                glview.getGlrenderer().getCube().beginRotate(lastStep.toString());
-                                try {
-                                    Thread.sleep(rotationSpeed);
-                                } catch (InterruptedException e) {
-                                    e.printStackTrace();
-                                }
-                                StringBuilder s1 = new StringBuilder();
-                                int j;
-                                for (j = 0; j < stepIndex; j++)
-                                    s1.append(steps[j]).append(", ");
-                                if (j == steps.length - 1)
-                                    s1.append("<b>").append(steps[j]).append("</b>");
-                                else
-                                    s1.append("<b>").append(steps[j]).append("</b>").append(", ");
-
-                                for (int k = j + 1; k < steps.length - 1; k++)
-                                    s1.append(steps[k]).append(", ");
-                                if (j != steps.length - 1)
-                                    s1.append(steps[steps.length - 1]);
-                                solvingNotations.setText(Html.fromHtml(s1.toString()));
-                            }
-                        });
-
+                        glview.getGlrenderer().getCube().beginRotate(lastStep.toString());
+                        highlightMove(stepIndex);
 
                     }
                 } else
@@ -126,7 +104,7 @@ public class CubeGLActivity extends FragmentActivity {
             @Override
             public void onClick(View v) {
                 isPaused = true;
-                v.setVisibility(View.INVISIBLE);
+                v.setVisibility(View.GONE);
                 playBtn.setVisibility(View.VISIBLE);
                 undoBtn.setVisibility(View.VISIBLE);
             }
@@ -135,9 +113,11 @@ public class CubeGLActivity extends FragmentActivity {
             @Override
             public void onClick(View v) {
                 isPaused = false;
+                playback.removeCallbacks(nextMove);
+                playback.post(nextMove);
                 pauseBtn.setVisibility(View.VISIBLE);
-                undoBtn.setVisibility(View.INVISIBLE);
-                v.setVisibility(View.INVISIBLE);
+                undoBtn.setVisibility(View.GONE);
+                v.setVisibility(View.GONE);
             }
         });
 
@@ -210,9 +190,13 @@ public class CubeGLActivity extends FragmentActivity {
         solveBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                if (!glview.cubeReady()) {
+                    Toast.makeText(getApplicationContext(), "Wait for the cube to finish turning", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                solveBtn.setEnabled(false);
                 String cubeString = glview.getGlrenderer().getCube().getCubeRepresentationByFaces();
                 List<String> colors = glview.getGlrenderer().getCube().getColors();
-                String[] result = new String[1];
                 RequestBody formbody = new FormBody.Builder()
                         .add("cubeString", cubeString)
                         .add("generatedColors", String.join(",", colors))
@@ -226,32 +210,39 @@ public class CubeGLActivity extends FragmentActivity {
                         runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
-                                Toast.makeText(getApplicationContext(), "server down", Toast.LENGTH_SHORT).show();
+                                if (isDestroyed() || isFinishing()) return;
+                                solveBtn.setEnabled(true);
+                                Toast.makeText(getApplicationContext(), "Could not get a solution. Try again.", Toast.LENGTH_SHORT).show();
                             }
                         });
                     }
 
                     @Override
                     public void onResponse(@NotNull Call call, @NotNull Response response) throws IOException {
+                        final String body;
+                        try (Response reply = response) {
+                            body = reply.isSuccessful() && reply.body() != null ? reply.body().string() : "";
+                        } catch (IOException error) {
+                            onFailure(call, error);
+                            return;
+                        }
+                        final String[] solutions = body.split("\n", -1);
                         runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
-                                try {
-                                    result[0] = response.body().string();
-                                } catch (IOException e) {
-                                    e.printStackTrace();
-                                }
-                                response.close();
-                                if (!result[0].equals("error")) {
-                                    String[] solutions = result[0].split("\n");
-                                    String[] numOfSteps = {String.valueOf(solutions[0].split(",").length), String.valueOf(solutions[1].split(",").length), String.valueOf(solutions[2].split(" ").length)};
+                                if (isDestroyed() || isFinishing()) return;
+                                if (solutions.length == 3) {
+                                    String[] numOfSteps = {String.valueOf(solutions[0].isEmpty() ? 0 : solutions[0].split(",").length), String.valueOf(solutions[1].isEmpty() ? 0 : solutions[1].split(",").length), String.valueOf(solutions[2].isEmpty() ? 0 : solutions[2].split(" ").length)};
                                     String[] algorithms = new String[]{"Beginner, steps: " + numOfSteps[0], "CFOP, steps: " + numOfSteps[1], "Kociemba, steps: " + numOfSteps[2]};
                                     new AlertDialog.Builder(CubeGLActivity.this)
                                             .setTitle("choose a solving method!")
                                             .setItems(algorithms, new DialogInterface.OnClickListener() {
                                                 @Override
                                                 public void onClick(DialogInterface dialog, int which) {
-                                                    dialog.dismiss();
+                                                    if (!glview.cubeReady() || !cubeString.equals(glview.getGlrenderer().getCube().getCubeRepresentationByFaces())) {
+                                                        Toast.makeText(getApplicationContext(), "Cube changed. Tap Solve again.", Toast.LENGTH_SHORT).show();
+                                                        return;
+                                                    }
                                                     switch (which) {
                                                         case 0:
                                                             solvingMethod = "Beginner";
@@ -268,9 +259,14 @@ public class CubeGLActivity extends FragmentActivity {
                                                     saveCubeState(colors, solutions);
                                                 }
                                             })
-                                            .show();
-                                } else
-                                    Toast.makeText(getApplicationContext(), "error", Toast.LENGTH_SHORT).show();
+                                            .show()
+                                            .setOnDismissListener(dialog -> {
+                                                if (!glview.getGlrenderer().getSolveFlag()) solveBtn.setEnabled(true);
+                                            });
+                                } else {
+                                    solveBtn.setEnabled(true);
+                                    Toast.makeText(getApplicationContext(), "No solution returned. Check the cube and try again.", Toast.LENGTH_SHORT).show();
+                                }
                             }
                         });
 
@@ -304,7 +300,8 @@ public class CubeGLActivity extends FragmentActivity {
         if (!glview.getGlrenderer().isSaveCubeFlag())//the user didn't touch the cube and pressed solve
             override = "false";
         RequestBody formbody = new FormBody.Builder()
-                .add("username", PlayingOptionsActivity.username)
+                .add("gameId", glview.getGlrenderer().getGameId())
+                .add("username", PlayerApi.name(this))
                 .add("generatedColors", String.join(",", colors))
                 .add("override", override)
                 .build();
@@ -318,7 +315,9 @@ public class CubeGLActivity extends FragmentActivity {
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
-                        Toast.makeText(getApplicationContext(), "server down", Toast.LENGTH_SHORT).show();
+                        if (isDestroyed() || isFinishing()) return;
+                        Toast.makeText(getApplicationContext(), "This game could not be saved to history.", Toast.LENGTH_SHORT).show();
+                        if (solutions != null) startSolving(solutions, false);
                     }
                 });
             }
@@ -326,112 +325,106 @@ public class CubeGLActivity extends FragmentActivity {
             @Override
             public void onResponse(@NotNull Call call, @NotNull Response response) throws IOException {
                 response.close();
-                startSolving(solutions);
+                runOnUiThread(() -> { if (!isFinishing() && !isDestroyed()) startSolving(solutions, true); });
             }
         });
     }
 
-    public void startSolving(String[] solutions) {
+    private void startSolving(String[] solutions, boolean recordHistory) {
         // update db with the chosen algorithm and its steps to solve
         if (solvingMethod.equals("Kociemba"))
-            steps = solutions[2].split(" ");
+            steps = solutions[2].isEmpty() ? new String[0] : solutions[2].split(" ");
         else if (solvingMethod.equals("Beginner"))
-            steps = solutions[0].split(",");
+            steps = solutions[0].isEmpty() ? new String[0] : solutions[0].split(",");
         else
-            steps = solutions[1].split(",");
-        RequestBody formbody = new FormBody.Builder()
-                .add("username", PlayingOptionsActivity.username)
-                .add("method", solvingMethod)
-                .add("numOfSteps", String.valueOf(steps.length))
-                .build();
-        Request request = new Request.Builder().url(getString(R.string.SERVER_URL) + "/update_solving_method")
-                .post(formbody)
-                .build();
-        okHttpClient.newCall(request).enqueue(new Callback() {
-            @Override
-            public void onFailure(@NotNull Call call, @NotNull IOException e) {
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        Toast.makeText(getApplicationContext(), "server down", Toast.LENGTH_SHORT).show();
-                    }
-                });
-            }
-
-            @Override
-            public void onResponse(@NotNull Call call, @NotNull Response response) throws IOException {
-                response.close();
-            }
-        });
-        // solving scene
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        playBtn.setVisibility(View.VISIBLE);
-                        slider.setVisibility(View.VISIBLE);
-                        sliderText.setVisibility(View.VISIBLE);
-                        undoBtn.setVisibility(View.INVISIBLE);
-                        shuffleBtn.setVisibility(View.INVISIBLE);
-                        solveBtn.setVisibility(View.INVISIBLE);
-                        solvingNotations.setText(Arrays.toString(steps));
-                        solvingNotations.setVisibility(View.VISIBLE);
-                    }
-                });
-                stepIndex = 0;
-                while (stepIndex < steps.length) {
-                    if (isPaused)
-                        while (isPaused) {
-                        }
-                    String s = steps[stepIndex];
-                    s = s.replace(" ", "");
+            steps = solutions[1].isEmpty() ? new String[0] : solutions[1].split(",");
+        if (recordHistory) {
+            RequestBody formbody = new FormBody.Builder()
+                    .add("gameId", glview.getGlrenderer().getGameId())
+                    .add("username", PlayerApi.name(this))
+                    .add("method", solvingMethod)
+                    .add("numOfSteps", String.valueOf(steps.length))
+                    .build();
+            Request request = new Request.Builder().url(getString(R.string.SERVER_URL) + "/update_solving_method")
+                    .post(formbody)
+                    .build();
+            okHttpClient.newCall(request).enqueue(new Callback() {
+                @Override
+                public void onFailure(@NotNull Call call, @NotNull IOException e) {
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
-                            StringBuilder s1 = new StringBuilder();
-                            int j;
-                            for (j = 0; j < stepIndex; j++)
-                                s1.append(steps[j]).append(", ");
-                            if (j == steps.length - 1)
-                                s1.append("<b>").append(steps[j]).append("</b>");
-                            else
-                                s1.append("<b>").append(steps[j]).append("</b>").append(", ");
-
-                            for (int k = j + 1; k < steps.length - 1; k++)
-                                s1.append(steps[k]).append(", ");
-                            if (j != steps.length - 1)
-                                s1.append(steps[steps.length - 1]);
-                            solvingNotations.setText(Html.fromHtml(s1.toString()));
+                            Toast.makeText(getApplicationContext(), "server down", Toast.LENGTH_SHORT).show();
                         }
                     });
-                    glview.getGlrenderer().getCube().beginRotate(s);
-                    try {
-                        Thread.sleep(rotationSpeed);
-                    } catch (InterruptedException e) {
-                        e.printStackTrace();
-                    }
-                    stepIndex++;
-
                 }
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        solvingNotations.setVisibility(View.INVISIBLE);
-                        replayBtn.setVisibility(View.VISIBLE);
-                        backToHomeBtn.setVisibility(View.VISIBLE);
-                        solveBtn.setVisibility(View.INVISIBLE);
-                        shuffleBtn.setVisibility(View.INVISIBLE);
-                        playBtn.setVisibility(View.INVISIBLE);
-                        pauseBtn.setVisibility(View.INVISIBLE);
-                        slider.setVisibility(View.INVISIBLE);
-                        sliderText.setVisibility(View.INVISIBLE);
-                    }
-                });
-            }
-        }).start();
 
+                @Override
+                public void onResponse(@NotNull Call call, @NotNull Response response) throws IOException {
+                    response.close();
+                }
+            });
+        }
+        stepIndex = 0;
+        isPaused = true;
+        playBtn.setVisibility(View.VISIBLE);
+        slider.setVisibility(View.VISIBLE);
+        sliderText.setVisibility(View.VISIBLE);
+        undoBtn.setVisibility(View.GONE);
+        solveBtn.setVisibility(View.GONE);
+        shuffleBtn.setVisibility(View.GONE);
+        solvingNotations.setText(Arrays.toString(steps));
+        solvingNotations.setVisibility(View.VISIBLE);
+        if (steps.length == 0) finishPlayback();
     }
 
+    private final android.os.Handler playback = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable nextMove = new Runnable() {
+        @Override public void run() {
+            if (isPaused || isFinishing() || isDestroyed()) return;
+            if (!glview.cubeReady()) {
+                playback.postDelayed(this, 32);
+            } else if (stepIndex == steps.length) {
+                finishPlayback();
+            } else {
+                highlightMove(stepIndex);
+                glview.getGlrenderer().getCube().beginRotate(steps[stepIndex++].trim());
+                playback.postDelayed(this, rotationSpeed);
+            }
+        }
+    };
+
+    private void highlightMove(int index) {
+        String[] labels = steps.clone();
+        labels[index] = "<b>" + labels[index] + "</b>";
+        solvingNotations.setText(Html.fromHtml(String.join(", ", labels)));
+    }
+
+    private void finishPlayback() {
+        isPaused = true;
+        solvingNotations.setVisibility(View.GONE);
+        replayBtn.setVisibility(View.VISIBLE);
+        backToHomeBtn.setVisibility(View.VISIBLE);
+        playBtn.setVisibility(View.GONE);
+        pauseBtn.setVisibility(View.GONE);
+        undoBtn.setVisibility(View.GONE);
+        slider.setVisibility(View.GONE);
+        sliderText.setVisibility(View.GONE);
+    }
+
+    @Override protected void onPause() {
+        playback.removeCallbacks(nextMove);
+        if (!isPaused) {
+            isPaused = true;
+            playBtn.setVisibility(View.VISIBLE);
+            pauseBtn.setVisibility(View.GONE);
+        }
+        glview.onPause();
+        super.onPause();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        glview.onResume();
+    }
 }
