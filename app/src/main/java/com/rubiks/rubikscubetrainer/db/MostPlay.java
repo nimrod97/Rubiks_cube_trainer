@@ -1,5 +1,7 @@
 package com.rubiks.rubikscubetrainer.db;
 
+import com.rubiks.rubikscubetrainer.PlayerApi;
+
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.widget.TextView;
@@ -42,7 +44,7 @@ public class MostPlay extends AppCompatActivity {
         num1 = findViewById(R.id.num1);
         num2 = findViewById(R.id.num2);
         num3 = findViewById(R.id.num3);
-        OkHttpClient okHttpClient = new OkHttpClient();
+        OkHttpClient okHttpClient = PlayerApi.client(this);
         Request request = new Request.Builder().url(getString(R.string.SERVER_URL) + "/mostPlay").build();
 
         okHttpClient.newCall(request).enqueue(new Callback() {

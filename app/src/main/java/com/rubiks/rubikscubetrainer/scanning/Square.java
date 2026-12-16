@@ -12,7 +12,7 @@ public class Square {
     private Rect rect;
     private Point center;
     private int size;
-    private String prec = "n";
+
 
     public Square(Point center, int size) {
         colorRgb = new Scalar(255, 0, 0);
@@ -61,10 +61,10 @@ public class Square {
         } else if (colorRgb.val[0] > 150 && colorRgb.val[1] > 150 && colorRgb.val[2] > 150) {
             tempString = "W";
         } else {
-            tempString = prec;
+            tempString = "n";
         }
 
-        prec = tempString;
+
 
         return tempString;
     }

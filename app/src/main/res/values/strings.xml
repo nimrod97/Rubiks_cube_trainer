@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Rubik\'s Cube Trainer</string>
+    <string name="app_name">Twist Cube Trainer</string>
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="privacy_policy_url" translatable="false">https://www.freeprivacypolicy.com/live/29a95316-5e16-4a57-b62c-c143a4765ece</string>
+    <string name="privacy_policy_open_failed">A web browser is required to open the privacy policy.</string>
     <string name="username">Username</string>
     <string name="go">Go!</string>
     <string name="ok">OK</string>
@@ -57,7 +60,7 @@
         <b><u><font color='#FFBB86FC'>"The CFOP algorithm\n"</font></u></b>
         "The most popular Speedsolving method is the CFOP (Cross, First 2 layers, Orientation of last layer, Permutation of last layer) ,"
         "also known as the Fridrich method. "
-        "Unlike The beginner's method, the Speedsolving method focuses mainly about solving the Rubik's cube in the fastest "
+        "Unlike The beginner's method, the Speedsolving method focuses mainly about solving the cube in the fastest "
         "and most efficient way, rather than the easiest way.\n"
         "The CFOP method average number of moves for a complete solution is ~56 moves."
         "This method is similar to the Beginner algorithm, however, it combines some of the steps, solving more of the cube at once.\n"
@@ -87,5 +90,9 @@
     </string>
     <string name="close">close</string>
     <string name="open">open</string>
-    <string name="SERVER_URL">"https://rubikscubeserver.herokuapp.com"</string>
+    <string name="registration_failed">Online features are unavailable. You can still practice and use the learning guides.</string>
+    <string name="connecting">Connecting to your player profile...</string>
+    <string name="retry_connection">Retry</string>
+    <string name="scan_step">Face %1$d of 6 - %2$s</string>
+    <string name="practice_offline">Practice offline</string>
 </resources>

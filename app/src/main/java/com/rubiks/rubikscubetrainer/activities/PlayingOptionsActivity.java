@@ -1,6 +1,9 @@
 package com.rubiks.rubikscubetrainer.activities;
 
+
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.MenuItem;
 import android.widget.Toast;
@@ -11,11 +14,6 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 
-import com.google.android.gms.auth.api.signin.GoogleSignIn;
-import com.google.android.gms.auth.api.signin.GoogleSignInClient;
-import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
-import com.google.android.gms.tasks.OnCompleteListener;
-import com.google.android.gms.tasks.Task;
 import com.google.android.material.navigation.NavigationView;
 import com.rubiks.rubikscubetrainer.R;
 import com.rubiks.rubikscubetrainer.fragments.HomeFragment;
@@ -31,12 +29,10 @@ public class PlayingOptionsActivity extends AppCompatActivity
         implements NavigationView.OnNavigationItemSelectedListener {
 
 
-    GoogleSignInClient mGoogleSignInClient;
 
     private androidx.appcompat.widget.Toolbar mToolBar;
     private DrawerLayout mDrawerLayout;
 
-    public static String username = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -45,12 +41,6 @@ public class PlayingOptionsActivity extends AppCompatActivity
 
         setUpToolBarMenu();
         setUpNavigationDrawerMenu();
-        GoogleSignInOptions gso = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-                .requestEmail()
-                .build();
-        mGoogleSignInClient = GoogleSignIn.getClient(this, gso);
-        if (username.equals(""))
-            username = getIntent().getExtras().getString("username");
 
         getSupportFragmentManager().beginTransaction().replace(R.id.fragment_container,
                 new HomeFragment()).commit();
@@ -69,18 +59,6 @@ public class PlayingOptionsActivity extends AppCompatActivity
         ActionBarDrawerToggle menuToggle = new ActionBarDrawerToggle(this, mDrawerLayout, mToolBar, R.string.open, R.string.close);
         mDrawerLayout.addDrawerListener(menuToggle);
         menuToggle.syncState();
-    }
-
-    private void logOut() {
-        mGoogleSignInClient.signOut()
-                .addOnCompleteListener(this, new OnCompleteListener<Void>() {
-                    @Override
-                    public void onComplete(@NonNull Task<Void> task) {
-                        Toast.makeText(PlayingOptionsActivity.this, "User logged out successfully", Toast.LENGTH_SHORT).show();
-                        Intent intent = new Intent(PlayingOptionsActivity.this, MainActivity.class);
-                        startActivity(intent);
-                    }
-                });
     }
 
     @Override
@@ -108,8 +86,15 @@ public class PlayingOptionsActivity extends AppCompatActivity
                             new StatsFragment()).commit();
                 }
                 break;
+            case R.id.privacy_policy_id:
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.privacy_policy_url))));
+                } catch (ActivityNotFoundException e) {
+                    Toast.makeText(this, R.string.privacy_policy_open_failed, Toast.LENGTH_LONG).show();
+                }
+                break;
             case R.id.logout_id:
-                logOut();
+                finishAffinity();
                 break;
         }
         return true;

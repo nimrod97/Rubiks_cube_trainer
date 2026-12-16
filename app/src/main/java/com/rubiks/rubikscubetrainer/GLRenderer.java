@@ -1,5 +1,7 @@
 package com.rubiks.rubikscubetrainer;
 
+import com.rubiks.rubikscubetrainer.PlayerApi;
+
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
@@ -42,8 +44,14 @@ import okhttp3.Response;
 // For this, the class uses the openGL library.
 
 public class GLRenderer extends Activity implements GLSurfaceView.Renderer {
-    private Cube cube;
-    public static GLRenderer instance;
+    private final String gameId = java.util.UUID.randomUUID().toString();
+
+    public String getGameId() {
+        return gameId;
+    }
+
+    private volatile Cube cube;
+
     private float cubeX = 0.0f;
     private float cubeY = 0.0f;
     private float cubeZ = 0.0f;
@@ -82,9 +90,9 @@ public class GLRenderer extends Activity implements GLSurfaceView.Renderer {
         ThisRot.get(matrix);
         arcBall.setBounds(width, height);
         this.context = context;
-        instance = this;
+
         this.mode = mode;
-        okHttpClient = new OkHttpClient();
+        okHttpClient = PlayerApi.client(context);
 
     }
 
@@ -111,6 +119,7 @@ public class GLRenderer extends Activity implements GLSurfaceView.Renderer {
     public void onSurfaceCreated(GL10 gl, EGLConfig config) {
         gl.glClearColor(0.8f, 0.8f, 0.8f, 1.0f);  // Set the background's color
         gl.glEnable(GL10.GL_DEPTH_TEST);   // Enables depth-buffer for hidden surface removal
+        GLTextures previousTextures = textures;
         textures = new GLTextures(gl, context);
         textures.add(WHITE);
         textures.add(YELLOW);
@@ -119,20 +128,30 @@ public class GLRenderer extends Activity implements GLSurfaceView.Renderer {
         textures.add(RED);
         textures.add(ORANGE);
         textures.loadTextures();
+        if (cube != null) {
+            for (Part part : cube.getParts()) {
+                int id = part.getRectangle().getTextureId();
+                for (String color : new String[]{WHITE, YELLOW, BLUE, GREEN, RED, ORANGE}) {
+                    if (previousTextures.getTextureIdforResource(color) == id) {
+                        part.setRectangle(new Rectangle(cube.getQuad(), textures.getTextureIdforResource(color)));
+                        break;
+                    }
+                }
+            }
+            cube.textures = textures;
+            return;
+        }
         try {
             createCube();
         } catch (JSONException e) {
             e.printStackTrace();
         }
 
-        if (this.mode == 0) {
-            cube.startRandomRotating(20);
-        }
     }
 
     @Override
     public void onSurfaceChanged(GL10 gl, int width, int height) {
-        aspect = (float) width / height;
+        aspect = (float) Math.max(1, width) / Math.max(1, height);
         nScreenWidth = width;
         nScreenHeight = height;
         // Set the viewport (display area) to cover the entire window
@@ -141,13 +160,13 @@ public class GLRenderer extends Activity implements GLSurfaceView.Renderer {
             gl.glGetIntegerv(GL11.GL_VIEWPORT, mViewport, 0);
         }
 
-        arcBall.setBounds((float) width, (float) height);
+        arcBall.setBounds(Math.max(2, width), Math.max(2, height));
         gl.glMatrixMode(GL10.GL_PROJECTION);
         gl.glLoadIdentity();
         GLU.gluPerspective(gl, fFOV, aspect, fNear, fFar);
         gl.glMatrixMode(GL10.GL_MODELVIEW);
         gl.glLoadIdentity();
-        GLU.gluLookAt(gl, posCamera[0], posCamera[1], posCamera[2], posLook[0], posLook[1], posLook[2], 0, 0, 1);
+
     }
 
     public void createCube() throws JSONException {
@@ -155,8 +174,11 @@ public class GLRenderer extends Activity implements GLSurfaceView.Renderer {
             cube = new ScannedCube(textures);
         else if (this.mode == 2)
             cube = new SavedCube(textures);
-        else if (mode == 0)
-            cube = new Cube(textures);
+        else if (mode == 0) {
+            Cube virtualCube = new Cube(textures);
+            virtualCube.scrambleBeforeFirstFrame(20);
+            cube = virtualCube;
+        }
     }
 
     public void mix() {
@@ -184,7 +206,7 @@ public class GLRenderer extends Activity implements GLSurfaceView.Renderer {
 
         gl.glLoadIdentity();                  // Reset The Current Modelview Matrix
         mg.getCurrentState(gl);
-        gl.glTranslatef(0.0f, 0.0f, -3.5f * cube.getCubeSize());
+        gl.glTranslatef(0.0f, 0.0f, -3.5f * cube.getCubeSize() / Math.min(1f, aspect));
 
         gl.glMultMatrixf(matrix, 0);        // NEW: Apply Dynamic Transform
         gl.glTranslatef(cubeX, cubeY, cubeZ);
@@ -221,6 +243,11 @@ public class GLRenderer extends Activity implements GLSurfaceView.Renderer {
             solvedByMyself();
         switch (event.getAction()) {
             case MotionEvent.ACTION_DOWN:
+                if (solveFlag) {
+                    startDrag(new Point2f(event.getX(), event.getY()));
+                    isDragged = true;
+                    break;
+                }
                 selectParts(event.getX(), event.getY());
                 if (selectedParts.size() == 0) {
                     startDrag(new Point2f(event.getX(), event.getY()));
@@ -255,16 +282,16 @@ public class GLRenderer extends Activity implements GLSurfaceView.Renderer {
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
-                        CubeGLActivity.solveAloneGreeting.setVisibility(View.VISIBLE);
-                        CubeGLActivity.solveBtn.setVisibility(View.INVISIBLE);
-                        CubeGLActivity.replayBtn.setVisibility(View.VISIBLE);
-                        CubeGLActivity.backToHomeBtn.setVisibility(View.VISIBLE);
-                        CubeGLActivity.shuffleBtn.setVisibility(View.INVISIBLE);
-                        CubeGLActivity.undoBtn.setVisibility(View.INVISIBLE);
-                        CubeGLActivity.playBtn.setVisibility(View.INVISIBLE);
-                        CubeGLActivity.pauseBtn.setVisibility(View.INVISIBLE);
-                        CubeGLActivity.slider.setVisibility(View.INVISIBLE);
-                        CubeGLActivity.sliderText.setVisibility(View.INVISIBLE);
+                        ((CubeGLActivity) context).solveAloneGreeting.setVisibility(View.VISIBLE);
+                        ((CubeGLActivity) context).solveBtn.setVisibility(View.INVISIBLE);
+                        ((CubeGLActivity) context).replayBtn.setVisibility(View.VISIBLE);
+                        ((CubeGLActivity) context).backToHomeBtn.setVisibility(View.VISIBLE);
+                        ((CubeGLActivity) context).shuffleBtn.setVisibility(View.INVISIBLE);
+                        ((CubeGLActivity) context).undoBtn.setVisibility(View.INVISIBLE);
+                        ((CubeGLActivity) context).playBtn.setVisibility(View.INVISIBLE);
+                        ((CubeGLActivity) context).pauseBtn.setVisibility(View.INVISIBLE);
+                        ((CubeGLActivity) context).slider.setVisibility(View.INVISIBLE);
+                        ((CubeGLActivity) context).sliderText.setVisibility(View.INVISIBLE);
                     }
                 });
 
@@ -272,20 +299,21 @@ public class GLRenderer extends Activity implements GLSurfaceView.Renderer {
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
-                        PlayingWithScannedCube.solveAloneGreeting.setVisibility(View.VISIBLE);
-                        PlayingWithScannedCube.solveBtn.setVisibility(View.INVISIBLE);
-                        PlayingWithScannedCube.replayBtn.setVisibility(View.VISIBLE);
-                        PlayingWithScannedCube.backToHomeBtn.setVisibility(View.VISIBLE);
-                        PlayingWithScannedCube.undoBtn.setVisibility(View.INVISIBLE);
-                        PlayingWithScannedCube.playBtn.setVisibility(View.INVISIBLE);
-                        PlayingWithScannedCube.pauseBtn.setVisibility(View.INVISIBLE);
-                        PlayingWithScannedCube.slider.setVisibility(View.INVISIBLE);
-                        PlayingWithScannedCube.sliderText.setVisibility(View.INVISIBLE);
+                        ((PlayingWithScannedCube) context).solveAloneGreeting.setVisibility(View.VISIBLE);
+                        ((PlayingWithScannedCube) context).solveBtn.setVisibility(View.INVISIBLE);
+                        ((PlayingWithScannedCube) context).replayBtn.setVisibility(View.VISIBLE);
+                        ((PlayingWithScannedCube) context).backToHomeBtn.setVisibility(View.VISIBLE);
+                        ((PlayingWithScannedCube) context).undoBtn.setVisibility(View.INVISIBLE);
+                        ((PlayingWithScannedCube) context).playBtn.setVisibility(View.INVISIBLE);
+                        ((PlayingWithScannedCube) context).pauseBtn.setVisibility(View.INVISIBLE);
+                        ((PlayingWithScannedCube) context).slider.setVisibility(View.INVISIBLE);
+                        ((PlayingWithScannedCube) context).sliderText.setVisibility(View.INVISIBLE);
                     }
                 });
             }
             RequestBody formbody = new FormBody.Builder()
-                    .add("username", PlayingOptionsActivity.username)
+                    .add("gameId", gameId)
+                .add("username", PlayerApi.name(context))
                     .build();
             Request request = new Request.Builder().url(context.getString(R.string.SERVER_URL) + "/solved_by_myself")
                     .post(formbody)
@@ -313,7 +341,8 @@ public class GLRenderer extends Activity implements GLSurfaceView.Renderer {
     public void saveCubeState() {
         List<String> colors = cube.getColors();
         RequestBody formbody = new FormBody.Builder()
-                .add("username", PlayingOptionsActivity.username)
+                .add("gameId", gameId)
+                .add("username", PlayerApi.name(context))
                 .add("generatedColors", String.join(",", colors))
                 .add("override", "false")
                 .build();
@@ -447,13 +476,13 @@ public class GLRenderer extends Activity implements GLSurfaceView.Renderer {
 
     public float[] getViewRay(float x, float y) {
         // view port
-        int[] viewport = {0, 0, GLRenderer.instance.nScreenWidth, GLRenderer.instance.nScreenHeight};
+        int[] viewport = {0, 0, nScreenWidth, nScreenHeight};
 
         // far eye point
         float[] nearPoint = {0f, 0f, 0f, 0f};
         float[] farPoint = {0f, 0f, 0f, 0f};
         float[] rayVector = {0f, 0f, 0f, 0f};
-        y = GLRenderer.instance.nScreenHeight - y;
+        y = nScreenHeight - y;
 
         //Retreiving position projected on near plane
         GLU.gluUnProject(x, y, -1f, mg.mModelView, 0, mg.mProjection, 0, viewport, 0, nearPoint, 0);
@@ -483,7 +512,7 @@ public class GLRenderer extends Activity implements GLSurfaceView.Renderer {
 
     @Override
     public void onDrawFrame(GL10 gl) {
-        drawScene(gl, GL10.GL_MODELVIEW);
+        if (cube != null) drawScene(gl, GL10.GL_MODELVIEW);
     }
 
     public Cube getCube() {

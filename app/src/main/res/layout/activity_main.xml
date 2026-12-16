@@ -18,7 +18,7 @@
         android:autoSizeMaxTextSize="40dp"
         android:autoSizeMinTextSize="5dp"
         android:autoSizeTextType="uniform"
-        android:text="Welcome to Rubik's Cube Trainer App!"
+        android:text="@string/app_name"
         android:textAlignment="center"
         android:textColor="@color/white"
         android:textStyle="bold"
@@ -32,10 +32,10 @@
         android:id="@+id/cube_pic"
         android:layout_height="0dp"
         android:layout_width="0dp"
-        app:layout_constraintHeight_percent="0.5"
+        app:layout_constraintHeight_percent="0.4"
         app:layout_constraintWidth_percent="1"
         android:layout_below="@+id/welcome_message"
-        android:src="@drawable/rubik"
+        android:src="@drawable/practice_turn"
         android:visibility="visible"
         app:layout_constraintBottom_toTopOf="@+id/signin_text"
         app:layout_constraintEnd_toEndOf="parent"
@@ -62,8 +62,9 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/cube_pic" />
 
-    <com.google.android.gms.common.SignInButton
+    <Button
         android:id="@+id/signin"
+        android:text="@string/retry_connection"
         android:layout_height="0dp"
         android:layout_width="0dp"
         app:layout_constraintHeight_percent="0.1"
@@ -71,12 +72,22 @@
         android:layout_below="@id/signin_text"
         android:textAlignment="center"
         android:visibility="invisible"
-        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintBottom_toTopOf="@+id/practice_offline"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/signin_text">
 
-    </com.google.android.gms.common.SignInButton>
+    </Button>
 
 
+    <Button
+        android:id="@+id/practice_offline"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:text="@string/practice_offline"
+        app:layout_constraintTop_toBottomOf="@id/signin"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
 </androidx.constraintlayout.widget.ConstraintLayout>

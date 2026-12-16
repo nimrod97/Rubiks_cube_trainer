@@ -20,7 +20,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:autoSizeTextType="uniform"
-            android:text="Rubik's Cube Notations"
+            android:text="Cube notation"
             android:textAlignment="center"
             android:textColor="@color/white"
             android:textSize="40dp"

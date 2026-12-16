@@ -1,5 +1,7 @@
 package com.rubiks.rubikscubetrainer.db;
 
+import com.rubiks.rubikscubetrainer.PlayerApi;
+
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
@@ -71,9 +73,9 @@ public class LastGamesOfOthers extends AppCompatActivity {
         fifth_btn = findViewById(R.id.button_fifth);
         sixth_btn = findViewById(R.id.button_sixth);
         seventh_btn = findViewById(R.id.button_seventh);
-        String username = PlayingOptionsActivity.username;
-        OkHttpClient okHttpClient = new OkHttpClient();
-        Request request = new Request.Builder().url(getString(R.string.SERVER_URL) + "/lastGamesOfOthers?username=" + username).build();
+        String username = PlayerApi.name(this);
+        OkHttpClient okHttpClient = PlayerApi.client(this);
+        Request request = new Request.Builder().url(getString(R.string.SERVER_URL) + "/lastGamesOfOthers?username=" + android.net.Uri.encode(username)).build();
 
         okHttpClient.newCall(request).enqueue(new Callback() {
             @Override

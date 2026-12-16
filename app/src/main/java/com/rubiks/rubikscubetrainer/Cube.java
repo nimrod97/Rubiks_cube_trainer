@@ -1,7 +1,6 @@
 package com.rubiks.rubikscubetrainer;
 
-import com.rubiks.rubikscubetrainer.activities.CubeGLActivity;
-import com.rubiks.rubikscubetrainer.scanning.PlayingWithScannedCube;
+import android.os.SystemClock;
 
 import org.json.JSONException;
 
@@ -24,11 +23,11 @@ import javax.microedition.khronos.opengles.GL10;
 public class Cube {
 
 	private int mode; // GL_SELECT - selection mode
-	private float speed; // speed of rotating
-	private float rotateAngle; // current angle of rotation
+	private static final long QUARTER_TURN_DURATION_MS = 150;
+	private long turnStartedAt;
 	private float sizeOfQuad;
 	private float sizeGl; // the size of +side projection on any axis
-	private char status; //  N - normal status, R - rotating, A - autorotating,  C - canceling moves
+	private volatile char status; //  N - normal status, R - rotating, A - autorotating,  C - canceling moves
 	private boolean isClockWise;
 	private int rotSide;
 	private int dimOfCube; // the dimension of the cube
@@ -409,6 +408,9 @@ public class Cube {
 
 	protected void drawType(GL10 gl, Vector<Vector<Integer>> face, int hzside) {
 		int curSide = rotSide % dimOfCube;
+		float fraction = Math.min(1f, (SystemClock.uptimeMillis() - turnStartedAt)
+				/ (float) QUARTER_TURN_DURATION_MS);
+		float rotateAngle = (isClockWise ? 90f : -90f) * fraction;
 		for (int i = 0; i < face.size(); i++) {
 			if (i == curSide) {
 				gl.glPushMatrix();
@@ -430,9 +432,7 @@ public class Cube {
 				rotateGL(gl, nOfSide, current);
 			}
 			if (i == curSide) {
-				if (isClockWise) rotateAngle += speed;
-				else rotateAngle -= speed;
-				if (Math.abs(rotateAngle) >= 90) {
+				if (fraction >= 1f) {
 					endRotate();
 					if (status == 'A' || status == 'C') {
 						int s = movingSides.size();
@@ -449,16 +449,23 @@ public class Cube {
 		}
 	}
 
-	protected void endRotate() {
-		if (status != 'A' && status != 'C') {
-			status = 'N';
-		}
+	protected synchronized void endRotate() {
+        int finishedSide = rotSide;
+
 		if (status != 'C' && status != 'A') {
 			madeMoves.add(new Pair(rotSide, isClockWise));
 		}
-		rotateAngle = 0;
 		rotate(rotSide, isClockWise);
-		rotSide = -1;
+        rotSide = -1;
+        if (status == 'R') {
+            if (repeatQuarterTurn) {
+                repeatQuarterTurn = false;
+                rotSide = finishedSide;
+                turnStartedAt = SystemClock.uptimeMillis();
+            } else {
+                status = 'N';
+            }
+        }
 	}
 
 	protected void rotate(int rotSide, boolean isClockWise) {
@@ -541,7 +548,6 @@ public class Cube {
 		this.textures = textures;
 		dimOfCube = 3;
 		status = 'N';
-		speed = 10.0f;
 		mode = GL10.GL_MODELVIEW;
 		sides = new Vector<Integer>();
 		for (int i = 0; i < 6; i++) {
@@ -598,7 +604,7 @@ public class Cube {
 		gl.glPopMatrix();
 	}
 
-	public void drawCube(GL10 gl, int mode) {
+	public synchronized void drawCube(GL10 gl, int mode) {
 		setMode(mode);
 		if (status == 'N') {
 			for (int i = 0; i < dxyz.size(); i++) {
@@ -630,35 +636,27 @@ public class Cube {
 		return quad;
 	}
 
-	public List<String> getColors() {
+	public synchronized List<String> getColors() {
 		List<String> colors = new ArrayList<>();
-		int length = this.parts.size();
-		for (int i = 0; i < length; i++) {
-			switch (this.parts.get(i).getRectangle().getTextureId()) {
-				case 1:
-					colors.add("W");
-					break;
-				case 2:
-					colors.add("Y");
-					break;
-				case 3:
-					colors.add("B");
-					break;
-				case 4:
-					colors.add("G");
-					break;
-				case 5:
-					colors.add("R");
-					break;
-				default:
-					colors.add("O");
-					break;
-			}
-		}
+        Map<Integer, String> lookup = new HashMap<>();
+        lookup.put(textures.getTextureIdforResource(GLRenderer.WHITE), "W");
+        lookup.put(textures.getTextureIdforResource(GLRenderer.YELLOW), "Y");
+        lookup.put(textures.getTextureIdforResource(GLRenderer.BLUE), "B");
+        lookup.put(textures.getTextureIdforResource(GLRenderer.GREEN), "G");
+        lookup.put(textures.getTextureIdforResource(GLRenderer.RED), "R");
+        lookup.put(textures.getTextureIdforResource(GLRenderer.ORANGE), "O");
+        for (Part part : parts) colors.add(lookup.get(part.getRectangle().getTextureId()));
 		return colors;
 	}
 
-	public void beginRotate(String step) {
+	public boolean isIdle() {
+		return status == 'N';
+	}
+
+	private boolean repeatQuarterTurn;
+
+	public synchronized void beginRotate(String step) {
+		if (!isIdle()) return;
 		int side = -1;
 		boolean isClockWise = true;
 		switch (step) {
@@ -735,30 +733,18 @@ public class Cube {
 				isClockWise = true;
 		}
 
-		beginRotate(side, isClockWise);
-		// if the step contains the char 2 we need to perform the step twice
-		if (step.contains("2")) {
-			try {
-				if (CubeGLActivity.rotationSpeed == 0)
-					Thread.sleep(PlayingWithScannedCube.rotationSpeed / 2);
-				else
-					Thread.sleep(CubeGLActivity.rotationSpeed / 2);
-			} catch (InterruptedException e) {
-				e.printStackTrace();
-			}
-			beginRotate(side, isClockWise);
-		}
-
+        repeatQuarterTurn = step.endsWith("2");
+        beginRotate(side, isClockWise);
 	}
 
 
-	public void beginRotate(int side, boolean isClockWise) {
+	public synchronized void beginRotate(int side, boolean isClockWise) {
 		if (status != 'R' && side > -1 && side < 9) {
 			if (status == 'A' || status == 'C')
 				movingSides.remove(movingSides.size() - 1);
 			else
 				status = 'R';
-			rotateAngle = 0;
+			turnStartedAt = SystemClock.uptimeMillis();
 			rotSide = side;
 			this.isClockWise = isClockWise;
 		}
@@ -825,20 +811,31 @@ public class Cube {
 		return status;
 	}
 
-	public void startRandomRotating(int numberOfMoves) {
-		status = 'A';
-		movingSides = new Vector<Pair<Integer, Boolean>>();
-		movingSides.clear();
-		for (int i = 0; i < numberOfMoves; i++) {
-			int curS = (int) (Math.random() * (dimOfCube * 3 - 1));
-			int hz = (int) (Math.random() * 2);
-			boolean res = (hz == 1);
-			movingSides.add(new Pair(curS, res));
-		}
-		beginRotate(movingSides.lastElement().getFirst(), movingSides.lastElement().getSecond());
-	}
+    void scrambleBeforeFirstFrame(int numberOfMoves) {
+        for (Pair<Integer, Boolean> move : randomTurns(numberOfMoves)) {
+            rotate(move.getFirst(), move.getSecond());
+        }
+    }
 
-	public void cancelMoves(int number) {
+    private Vector<Pair<Integer, Boolean>> randomTurns(int numberOfMoves) {
+        Vector<Pair<Integer, Boolean>> turns = new Vector<>();
+        for (int i = 0; i < numberOfMoves; i++) {
+            int side = java.util.concurrent.ThreadLocalRandom.current().nextInt(dimOfCube * 3);
+            boolean clockwise = java.util.concurrent.ThreadLocalRandom.current().nextBoolean();
+            turns.add(new Pair<>(side, clockwise));
+        }
+        return turns;
+    }
+
+    public synchronized void startRandomRotating(int numberOfMoves) {
+        if (numberOfMoves <= 0) return;
+        movingSides = randomTurns(numberOfMoves);
+        status = 'A';
+        Pair<Integer, Boolean> first = movingSides.lastElement();
+        beginRotate(first.getFirst(), first.getSecond());
+    }
+
+	public synchronized void cancelMoves(int number) {
 		int k = madeMoves.size();
 		if (k != 0 && status == 'N') {
 			status = 'C';
@@ -874,7 +871,7 @@ public class Cube {
 		return str;
 	}
 
-	public String getCubeRepresentationByFaces() {
+	public synchronized String getCubeRepresentationByFaces() {
 		// find the color of each face according to the center part of the face
 		int frontColor = parts.get(4).getRectangle().getTextureId();
 		int leftColor = parts.get(13).getRectangle().getTextureId();
