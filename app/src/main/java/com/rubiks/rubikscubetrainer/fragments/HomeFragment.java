@@ -8,7 +8,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -16,7 +15,6 @@ import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
-import com.rubiks.rubikscubetrainer.PlayerApi;
 import com.rubiks.rubikscubetrainer.R;
 import com.rubiks.rubikscubetrainer.activities.CubeGLActivity;
 import com.rubiks.rubikscubetrainer.activities.PlayingOptionsActivity;
@@ -28,7 +26,6 @@ import com.rubiks.rubikscubetrainer.scanning.ScanningActivity;
 public class HomeFragment extends Fragment {
     private Button scan;
     private Button play;
-    private TextView text;
     private View view;
 
     @Override
@@ -38,9 +35,9 @@ public class HomeFragment extends Fragment {
         view = inflater.inflate(R.layout.fragment_home, container, false);
         scan = view.findViewById(R.id.scan_button);
         play = view.findViewById(R.id.play_in_the_app_button);
-        text = view.findViewById(R.id.username);
-        text.setText("Welcome, " + PlayerApi.name(requireContext()) + "!");
-
+        PlayingOptionsActivity host = (PlayingOptionsActivity) requireActivity();
+        view.findViewById(R.id.home_learn).setOnClickListener(button -> host.openSection(R.id.learn_id));
+        view.findViewById(R.id.home_history).setOnClickListener(button -> host.openSection(R.id.stats_id));
         scan.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {

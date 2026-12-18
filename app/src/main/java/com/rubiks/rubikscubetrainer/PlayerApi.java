@@ -5,7 +5,10 @@ import android.content.SharedPreferences;
 import java.io.IOException;
 import java.security.SecureRandom;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import okhttp3.FormBody;
 import okhttp3.OkHttpClient;
+import okhttp3.Request;
 import okhttp3.Response;
 
 public final class PlayerApi {
@@ -34,18 +37,45 @@ public final class PlayerApi {
         return profile(context).getString("name", "");
     }
 
+    public static Request registrationRequest(Context context) {
+        return new Request.Builder()
+                .url(context.getString(R.string.SERVER_URL) + "/register_to_DB")
+                .post(new FormBody.Builder().add("username", name(context)).build())
+                .build();
+    }
+
     public static synchronized OkHttpClient client(Context context) {
         if (client == null) {
-            String token = profile(context).getString("credential", "");
-            client = new OkHttpClient.Builder().followRedirects(false).addInterceptor(chain -> {
-                Response response = chain.proceed(chain.request().newBuilder()
-                        .header("Authorization", "Bearer " + token).build());
-                if (!response.isSuccessful()) {
-                    response.close();
-                    throw new IOException("Server returned " + response.code());
-                }
-                return response;
-            }).build();
+            Context app = context.getApplicationContext();
+            String authorization = "Bearer " + profile(app).getString("credential", "");
+            Request registration = registrationRequest(app).newBuilder()
+                    .header("Authorization", authorization).build();
+            client = new OkHttpClient.Builder()
+                    .connectTimeout(15, TimeUnit.SECONDS)
+                    .readTimeout(75, TimeUnit.SECONDS)
+                    .callTimeout(100, TimeUnit.SECONDS)
+                    .followRedirects(false)
+                    .addInterceptor(chain -> {
+                        Request request = chain.request().newBuilder()
+                                .header("Authorization", authorization).build();
+                        Response response = chain.proceed(request);
+                        if (response.code() == 401 && !request.url().equals(registration.url())) {
+                            // A player may start offline, or the server may no longer have this profile.
+                            response.close();
+                            try (Response reply = chain.proceed(registration)) {
+                                if (!reply.isSuccessful() || reply.body() == null
+                                        || !"profile ready".equals(reply.body().string().trim())) {
+                                    throw new IOException("Could not connect the player profile");
+                                }
+                            }
+                            response = chain.proceed(request);
+                        }
+                        if (!response.isSuccessful()) {
+                            response.close();
+                            throw new IOException("Server returned " + response.code());
+                        }
+                        return response;
+                    }).build();
         }
         return client;
     }

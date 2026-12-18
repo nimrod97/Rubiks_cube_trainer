@@ -1,78 +1,70 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/notationLayout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:layoutDirection="ltr"
-    android:fitsSystemWindows="true"
-    android:background="@color/cardview_dark_background"
-    tools:context=".activities.SolvingMethodsExplanationActivity">
+    android:background="@color/trainer_surface"
+    android:fillViewport="true"
+    android:fitsSystemWindows="true">
 
     <androidx.constraintlayout.widget.ConstraintLayout
-        android:id="@+id/constraint_layout"
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
-        <TextView
-            android:id="@+id/title_solving_methods"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:autoSizeTextType="uniform"
-            android:text="@string/title_solving_methods"
-            android:textAlignment="center"
-            android:textColor="@color/white"
-            android:textSize="40dp"
-            android:textStyle="bold"
-            app:layout_constraintBottom_toTopOf="@+id/beginner_algorithm_explanation"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
+        android:layout_height="wrap_content"
+        android:padding="20dp">
 
-        <TextView
-            android:id="@+id/beginner_algorithm_explanation"
-            android:layout_width="match_parent"
+        <LinearLayout
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_margin="@dimen/text_margin"
-            android:layout_marginTop="10dp"
-            android:text="@string/beginner_algorithm_text"
-            android:textColor="@color/white"
-            android:textSize="18dp"
-            app:layout_constraintBottom_toTopOf="@+id/cfop_algorithm_explanation"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintHorizontal_bias="0.5"
+            android:orientation="vertical"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/title_solving_methods" />
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintWidth_max="640dp">
 
-        <TextView
-            android:id="@+id/cfop_algorithm_explanation"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_margin="@dimen/text_margin"
-            android:layout_marginTop="1dp"
-            android:text="@string/cfop_algorithm_text"
-            android:textColor="@color/white"
-            android:textSize="18dp"
-            app:layout_constraintBottom_toTopOf="@+id/koecimba_algorithm_explanation"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintHorizontal_bias="0.5"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/beginner_algorithm_explanation" />
+            <TextView
+                android:id="@+id/title_solving_methods"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:accessibilityHeading="true"
+                android:text="@string/title_solving_methods"
+                android:textColor="@color/trainer_text"
+                android:textSize="28sp"
+                android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/koecimba_algorithm_explanation"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_margin="@dimen/text_margin"
-            android:layout_marginTop="1dp"
-            android:text="@string/koecimba_algorithm_text"
-            android:textColor="@color/white"
-            android:textSize="18dp"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintHorizontal_bias="0.5"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/cfop_algorithm_explanation" />
+            <TextView
+                android:id="@+id/beginner_algorithm_explanation"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:lineSpacingExtra="4dp"
+                android:text="@string/beginner_algorithm_text"
+                android:textColor="@color/trainer_text"
+                android:textColorLink="@color/trainer_accent"
+                android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/cfop_algorithm_explanation"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:lineSpacingExtra="4dp"
+                android:text="@string/cfop_algorithm_text"
+                android:textColor="@color/trainer_text"
+                android:textColorLink="@color/trainer_accent"
+                android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/koecimba_algorithm_explanation"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:lineSpacingExtra="4dp"
+                android:text="@string/koecimba_algorithm_text"
+                android:textColor="@color/trainer_text"
+                android:textColorLink="@color/trainer_accent"
+                android:textSize="16sp" />
+
+        </LinearLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
-</androidx.core.widget.NestedScrollView>
+</ScrollView>

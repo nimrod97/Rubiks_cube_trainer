@@ -2,15 +2,16 @@ plugins {
     id 'com.android.application'
 }
 
-def backendUrl = providers.gradleProperty('trainerBackendUrl')
+def backendOverride = providers.gradleProperty('trainerBackendUrl')
         .orElse(providers.environmentVariable('TRAINER_BACKEND_URL'))
-        .orElse('https://trainer-emulator.invalid')
-        .get()
-        .replaceAll('/+$', '')
-def backend = new URI(backendUrl)
-if (backend.scheme != 'https' || backend.host == null || backend.userInfo != null
-        || backend.query != null || backend.fragment != null) {
-    throw new GradleException('trainerBackendUrl must be an HTTPS base URL')
+def backendUrl = { String fallback ->
+    String url = backendOverride.orElse(fallback).get().replaceAll('/+$', '')
+    URI backend = new URI(url)
+    if (backend.scheme != 'https' || backend.host == null || backend.userInfo != null
+            || backend.query != null || backend.fragment != null) {
+        throw new GradleException('trainerBackendUrl must be an HTTPS base URL')
+    }
+    return url
 }
 
 android {
@@ -21,7 +22,6 @@ android {
         minSdk 26
         versionCode providers.gradleProperty('trainerVersionCode').map { it.toInteger() }.getOrElse(17)
         versionName "4.7"
-        resValue 'string', 'SERVER_URL', backendUrl
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         targetSdk 36
     }
@@ -30,10 +30,13 @@ android {
         debug {
             if (providers.environmentVariable('TRAINER_LOCAL_EMULATOR_BACKEND').orNull == 'true') {
                 resValue 'string', 'SERVER_URL', 'http://127.0.0.1:18080'
+            } else {
+                resValue 'string', 'SERVER_URL', backendUrl('https://trainer-emulator.invalid')
             }
         }
         release {
             minifyEnabled false
+            resValue 'string', 'SERVER_URL', backendUrl('https://rubiks-cube-server.onrender.com/v47-live')
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

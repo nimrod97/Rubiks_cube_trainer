@@ -1,12 +1,98 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.rubiks.rubikscubetrainer.GameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:fitsSystemWindows="true" android:background="#F6F7F8">
-    <org.opencv.android.JavaCameraView android:id="@+id/javaCameraView" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="3" />
-    <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="2" android:fillViewport="true">
-        <LinearLayout android:orientation="vertical" android:gravity="center" android:padding="12dp" android:layout_width="match_parent" android:layout_height="wrap_content">
-            <TextView android:id="@+id/face_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:gravity="center" android:textSize="18sp" android:textColor="#172438" android:padding="4dp" />
-            <TextView android:id="@+id/scan_hint" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:gravity="center" android:textSize="18sp" android:textColor="#172438" android:padding="4dp" />
-            <Button android:id="@+id/saveFaceButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Capture face" />
-            <Button android:id="@+id/retake_face" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Retake previous face" />
+<com.rubiks.rubikscubetrainer.GameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/trainer_surface">
+
+    <org.opencv.android.JavaCameraView
+        android:id="@+id/javaCameraView"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="3" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="2"
+        android:orientation="vertical">
+
+        <ScrollView
+            android:id="@+id/game_control_scroll"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:id="@+id/face_text"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:textColor="@color/trainer_text"
+                    android:textSize="22sp"
+                    android:textStyle="bold"
+                    android:accessibilityLiveRegion="polite" />
+
+                <ProgressBar
+                    android:id="@+id/scan_progress"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="8dp"
+                    android:layout_marginBottom="12dp"
+                    android:max="6"
+                    android:progressTint="@color/trainer_accent"
+                    android:importantForAccessibility="no" />
+
+                <TextView
+                    android:id="@+id/scan_guidance"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:textColor="@color/trainer_text"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:id="@+id/scan_hint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:textColor="@color/trainer_muted"
+                    android:textSize="14sp"
+                    android:accessibilityLiveRegion="polite" />
+
+
+            </LinearLayout>
+        </ScrollView>
+
+        <LinearLayout
+            android:id="@+id/game_footer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="16dp">
+
+            <Button
+                android:id="@+id/saveFaceButton"
+                style="@style/TrainerButton.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Capture face" />
+
+            <Button
+                android:id="@+id/retake_face"
+                style="@style/TrainerButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Retake previous face"
+                android:layout_marginTop="12dp" />
         </LinearLayout>
-    </ScrollView>
+    </LinearLayout>
 </com.rubiks.rubikscubetrainer.GameLayout>

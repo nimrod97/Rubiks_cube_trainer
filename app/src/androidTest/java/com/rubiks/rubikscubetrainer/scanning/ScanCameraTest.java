@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 import android.Manifest;
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.graphics.Rect;
 import android.os.SystemClock;
 import android.view.View;
 import android.widget.TextView;
@@ -170,6 +171,12 @@ public class ScanCameraTest {
 
     private void expectPrompt(ActivityScenario<ScanningActivity> scanner, int number, String side) {
         assertEquals("Face " + number + " of 6 - " + side, text(scanner, R.id.face_text));
+        scanner.onActivity(activity -> {
+            View capture = activity.findViewById(R.id.saveFaceButton);
+            Rect bounds = new Rect();
+            assertTrue("Capture must stay completely on-screen",
+                    capture.getGlobalVisibleRect(bounds) && bounds.height() == capture.getHeight());
+        });
     }
 
     private String text(ActivityScenario<ScanningActivity> scanner, int id) {

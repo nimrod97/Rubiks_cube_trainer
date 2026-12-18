@@ -9,9 +9,11 @@ import android.app.Activity;
 import android.content.pm.PackageManager;
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import com.rubiks.rubikscubetrainer.R;
@@ -42,6 +44,8 @@ public class ScanningActivity extends Activity implements CvCameraViewListener2 
     private Button saveFaceButton;
     private Button retake;
     private TextView hint;
+    private TextView guidance;
+    private ProgressBar progress;
     private final ScanSession scan = new ScanSession();
     private TextView faceText;
 
@@ -55,7 +59,7 @@ public class ScanningActivity extends Activity implements CvCameraViewListener2 
             "Return to the front, then tip the cube to show the top. Keep the original back at the upper edge.",
             "Return to the front, then tip the cube to show the bottom. Keep the original front at the upper edge."
     };
-    private String previousSample;
+    private volatile String previousSample;
     private volatile String sampledColors;
     private Point[] squareLocations = {
             new Point(-1, -1), new Point(0, -1), new Point(1, -1),
@@ -73,12 +77,15 @@ public class ScanningActivity extends Activity implements CvCameraViewListener2 
         saveFaceButton = findViewById(R.id.saveFaceButton);
         faceText = findViewById(R.id.face_text);
         hint = findViewById(R.id.scan_hint);
+        guidance = findViewById(R.id.scan_guidance);
+        progress = findViewById(R.id.scan_progress);
         retake = findViewById(R.id.retake_face);
         ArrayList<String> saved = savedInstanceState == null ? null : savedInstanceState.getStringArrayList("faces");
         if (saved != null) for (String face : saved) scan.capture(face);
         retake.setOnClickListener(view -> {
             scan.back();
             sampledColors = null;
+            previousSample = null;
             updatePrompt();
         });
         updatePrompt();
@@ -125,10 +132,18 @@ public class ScanningActivity extends Activity implements CvCameraViewListener2 
             }
         }
         String current = colors.toString();
+        boolean wasReady = sampledColors != null;
         sampledColors = current.equals(previousSample) ? current : null;
         previousSample = current;
         timeOffset = System.currentTimeMillis();
-
+        boolean ready = sampledColors != null;
+        if (wasReady != ready) {
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed() && ready == (sampledColors != null)) {
+                    hint.setText(ready ? R.string.scan_ready : R.string.scan_hold);
+                }
+            });
+        }
     }
 
     private void drawSquares() {
@@ -152,6 +167,8 @@ public class ScanningActivity extends Activity implements CvCameraViewListener2 
             return;
         }
         sampledColors = null;
+        previousSample = null;
+        saveFaceButton.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         if (scan.size() == ScanSession.FACES.length) {
             saveFaceButton.setEnabled(false);
             Intent review = new Intent(this, PlayingWithScannedCube.class);
@@ -167,7 +184,9 @@ public class ScanningActivity extends Activity implements CvCameraViewListener2 
         int step = scan.size();
         if (step == ScanSession.FACES.length) return;
         faceText.setText(getString(R.string.scan_step, step + 1, ScanSession.FACES[step]));
-        hint.setText(GUIDANCE[step]);
+        guidance.setText(GUIDANCE[step]);
+        progress.setProgress(step);
+        hint.setText(R.string.scan_hold);
         retake.setVisibility(step == 0 ? View.GONE : View.VISIBLE);
     }
 

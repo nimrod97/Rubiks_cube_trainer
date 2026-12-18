@@ -11,6 +11,7 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
 import android.os.SystemClock;
@@ -36,6 +37,8 @@ import com.rubiks.rubikscubetrainer.activities.CubeGLActivity;
 import com.rubiks.rubikscubetrainer.activities.MainActivity;
 import com.rubiks.rubikscubetrainer.activities.NotationsActivity;
 import com.rubiks.rubikscubetrainer.activities.PlayingOptionsActivity;
+import com.rubiks.rubikscubetrainer.db.CubeFromDB;
+import com.rubiks.rubikscubetrainer.db.MyLastGames;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -62,12 +65,25 @@ public class VirtualGameTest {
             "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB";
 
     @Test
-    public void restartOpensANewGameAndInitializesItsCube() {
+    public void restartOpensANewGameAndInitializesItsCube() throws IOException {
         try (ActivityScenario<CubeGLActivity> scenario = ActivityScenario.launch(CubeGLActivity.class)) {
             String firstGameId = awaitReadyGame(null);
+            scenario.onActivity(activity -> {
+                int minTouchTarget = (int) (48 * activity.getResources().getDisplayMetrics().density);
+                for (int id : new int[] {R.id.solve, R.id.shuffle, R.id.undo_btn, R.id.replay}) {
+                    View control = activity.findViewById(id);
+                    assertTrue("Game controls should have room to tap", control.getWidth() >= minTouchTarget
+                            && control.getHeight() >= minTouchTarget);
+                }
+                View restart = activity.findViewById(R.id.replay);
+                Rect bounds = new Rect();
+                assertTrue("Restart must stay completely on-screen",
+                        restart.getGlobalVisibleRect(bounds) && bounds.height() == restart.getHeight());
+            });
             clickVisibleControl(CubeGLActivity.class, R.id.replay);
             assertNotEquals(firstGameId, awaitReadyGame(firstGameId));
             assertTrue(visibleControl(CubeGLActivity.class, R.id.solve, false));
+            if (stagingEnabled()) savePlayScreenshot("virtual-practice", CubeGLActivity.class);
         }
     }
 
@@ -94,6 +110,30 @@ public class VirtualGameTest {
             });
             assertEquals("Cube notation", heading.get());
             savePlayScreenshot("cube-notation", NotationsActivity.class);
+        }
+    }
+
+    @Test
+    public void practiceMenuFitsItsMainActions() throws IOException {
+        try (ActivityScenario<PlayingOptionsActivity> scenario =
+                     ActivityScenario.launch(PlayingOptionsActivity.class)) {
+            long deadline = SystemClock.uptimeMillis() + 10_000;
+            while (!visibleControl(PlayingOptionsActivity.class, R.id.scan_button, false)
+                    && SystemClock.uptimeMillis() < deadline) {
+                SystemClock.sleep(50);
+            }
+            scenario.onActivity(activity -> {
+                int minimum = (int) (48 * activity.getResources().getDisplayMetrics().density);
+                for (int id : new int[] {R.id.play_in_the_app_button, R.id.scan_button}) {
+                    View button = activity.findViewById(id);
+                    Rect bounds = new Rect();
+                    assertTrue(button.getGlobalVisibleRect(bounds));
+                    assertTrue("The primary action should fit at the current screen size",
+                            bounds.width() == button.getWidth() && bounds.height() == button.getHeight()
+                                    && bounds.height() >= minimum);
+                }
+            });
+            savePlayScreenshot("practice-menu", PlayingOptionsActivity.class);
         }
     }
 
@@ -175,7 +215,7 @@ public class VirtualGameTest {
                 pixels.recycle();
             }
         }
-        // The practice controls and background are neutral. The playback slider is yellow.
+        // Check the cube's saturated stickers, ignoring the muted interface colors.
         int stickerSamples = 0;
         for (int y = 0; y < screenshot.getHeight(); y += 12) {
             for (int x = 0; x < screenshot.getWidth(); x += 12) {
@@ -183,8 +223,9 @@ public class VirtualGameTest {
                 int red = Color.red(pixel);
                 int green = Color.green(pixel);
                 int blue = Color.blue(pixel);
-                if (Math.max(red, green) - Math.min(red, green) > 80 ||
-                        blue - Math.max(red, green) > 80) {
+                int brightest = Math.max(red, Math.max(green, blue));
+                int darkest = Math.min(red, Math.min(green, blue));
+                if (brightest - darkest > 165) {
                     if (++stickerSamples >= 20) return true;
                 }
             }
@@ -261,8 +302,11 @@ public class VirtualGameTest {
         OkHttpClient client = PlayerApi.client(context);
         String name = PlayerApi.name(context);
         String url = context.getString(R.string.SERVER_URL);
-        assertEquals("profile ready", post(client, url + "/register_to_DB",
-                new FormBody.Builder().add("username", name)));
+        HttpUrl history = HttpUrl.get(url + "/myLastGames").newBuilder()
+                .addQueryParameter("username", name).build();
+        Request historyRequest = new Request.Builder().url(history).build();
+        // Enter an online flow without first going through the welcome screen.
+        assertNotNull(responseBody(client, historyRequest));
 
         try (ActivityScenario<CubeGLActivity> scenario = ActivityScenario.launch(CubeGLActivity.class)) {
             awaitReadyGame(null);
@@ -278,6 +322,16 @@ public class VirtualGameTest {
                     new FormBody.Builder().add("cubeString", faces.get())));
             clickVisibleControl(CubeGLActivity.class, R.id.solve);
             chooseKociemba();
+            scenario.onActivity(activity -> {
+                activity.getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                assertEquals("Slow should stay on the left", View.LAYOUT_DIRECTION_LTR,
+                        activity.slider.getLayoutDirection());
+                activity.getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_LOCALE);
+                View restart = activity.findViewById(R.id.replay);
+                Rect bounds = new Rect();
+                assertTrue("Restart should remain available while moves and speed controls are shown",
+                        restart.getGlobalVisibleRect(bounds) && bounds.height() == restart.getHeight());
+            });
             clickVisibleControl(CubeGLActivity.class, R.id.play_btn);
             clickVisibleControl(CubeGLActivity.class, R.id.pause_btn);
             assertTrue("The cube should stay visible during playback",
@@ -287,14 +341,14 @@ public class VirtualGameTest {
             clickVisibleControl(CubeGLActivity.class, R.id.play_btn);
             awaitSolvedCube();
 
-            HttpUrl history = HttpUrl.get(url + "/myLastGames").newBuilder()
-                    .addQueryParameter("username", name).build();
-            Request historyRequest = new Request.Builder().url(history).build();
             long deadline = SystemClock.uptimeMillis() + 10_000;
             do {
                 String games = responseBody(client, historyRequest);
                 for (String game : games.split("\n")) {
-                    if (game.contains(colors.get()) && game.contains("Kociemba")) return;
+                    if (game.contains(colors.get()) && game.contains("Kociemba")) {
+                        verifyHistoryCanOpenACube();
+                        return;
+                    }
                 }
                 SystemClock.sleep(100);
             } while (SystemClock.uptimeMillis() < deadline);
@@ -302,9 +356,24 @@ public class VirtualGameTest {
         }
     }
 
+    private void verifyHistoryCanOpenACube() {
+        try (ActivityScenario<MyLastGames> screen = ActivityScenario.launch(MyLastGames.class)) {
+            clickVisibleControl(MyLastGames.class, R.id.view_saved_cube);
+            long deadline = SystemClock.uptimeMillis() + 10_000;
+            while (SystemClock.uptimeMillis() < deadline) {
+                if (visibleControl(CubeFromDB.class, R.id.glview, false)) return;
+                SystemClock.sleep(50);
+            }
+            throw new AssertionError("Expected the saved cube preview to open");
+        }
+    }
+
     private void awaitSolvedCube() {
-        long deadline = SystemClock.uptimeMillis() + 45_000;
+        long deadline = SystemClock.uptimeMillis() + 100_000;
+        long lastMove = SystemClock.uptimeMillis();
+        String previousFaces = null;
         AtomicBoolean solved = new AtomicBoolean();
+        AtomicReference<String> currentFaces = new AtomicReference<>();
         AtomicReference<String> playbackStatus = new AtomicReference<>("The game activity is not resumed");
         do {
             InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
@@ -315,6 +384,7 @@ public class VirtualGameTest {
                     Cube cube = view.getGlrenderer().getCube();
                     if (cube == null) continue;
                     String faces = cube.getCubeRepresentationByFaces();
+                    currentFaces.set(faces);
                     TextView moves = activity.findViewById(R.id.solve_notations);
                     playbackStatus.set("faces=" + faces + ", turnState=" + cube.getStatus()
                             + ", movesVisible=" + moves.isShown() + ", moves=" + moves.getText());
@@ -322,6 +392,13 @@ public class VirtualGameTest {
                 }
             });
             if (solved.get()) return;
+            String faces = currentFaces.get();
+            if (faces != null && !faces.equals(previousFaces)) {
+                previousFaces = faces;
+                lastMove = SystemClock.uptimeMillis();
+            } else if (SystemClock.uptimeMillis() - lastMove > 15_000) {
+                throw new AssertionError("No playback progress for 15 seconds. " + playbackStatus.get());
+            }
             SystemClock.sleep(100);
         } while (SystemClock.uptimeMillis() < deadline);
         throw new AssertionError("Playback should solve the displayed cube. " + playbackStatus.get());
@@ -373,7 +450,8 @@ public class VirtualGameTest {
             for (Stage stage : new Stage[]{Stage.RESUMED, Stage.STARTED, Stage.PAUSED, Stage.STOPPED}) {
                 for (Activity activity : new ArrayList<>(monitor.getActivitiesInStage(stage))) {
                     if (activity instanceof MainActivity || activity instanceof PlayingOptionsActivity
-                            || activity instanceof CubeGLActivity) {
+                            || activity instanceof CubeGLActivity || activity instanceof CubeFromDB
+                            || activity instanceof MyLastGames) {
                         activity.finish();
                     }
                 }

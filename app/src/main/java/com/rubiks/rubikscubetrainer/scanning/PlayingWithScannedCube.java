@@ -52,7 +52,7 @@ public class PlayingWithScannedCube extends FragmentActivity {
     public ImageView playBtn;
     public ImageView pauseBtn;
     public SeekBar slider;
-    public TextView sliderText;
+    private View playbackSpeed;
     private TextView instructionText;
     private boolean isPaused;
     private String solvingMethod;
@@ -90,7 +90,7 @@ public class PlayingWithScannedCube extends FragmentActivity {
         playBtn = findViewById(R.id.play_btn);
         pauseBtn = findViewById(R.id.pause_btn);
         slider = findViewById(R.id.slider);
-        sliderText = findViewById(R.id.slider_text);
+        playbackSpeed = findViewById(R.id.playback_speed_controls);
         instructionText = findViewById(R.id.instructions_text);
         continueBtn.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -100,6 +100,8 @@ public class PlayingWithScannedCube extends FragmentActivity {
                     Toast.makeText(getApplicationContext(), "Wait for the cube to finish turning", Toast.LENGTH_SHORT).show();
                     return;
                 }
+                continueBtn.setEnabled(false);
+                continueBtn.setText(R.string.scan_validating);
                 String cubeString = glview.getGlrenderer().getCube().getCubeRepresentationByFaces();
                 List<String> colors = glview.getGlrenderer().getCube().getColors();
                 RequestBody formbody = new FormBody.Builder()
@@ -114,7 +116,10 @@ public class PlayingWithScannedCube extends FragmentActivity {
                         runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
-                                Toast.makeText(getApplicationContext(), "server down", Toast.LENGTH_SHORT).show();
+                                if (isDestroyed() || isFinishing()) return;
+                                continueBtn.setEnabled(true);
+                                continueBtn.setText(R.string.Continue);
+                                Toast.makeText(getApplicationContext(), R.string.scan_validation_unavailable, Toast.LENGTH_LONG).show();
                             }
                         });
                     }
@@ -132,7 +137,13 @@ public class PlayingWithScannedCube extends FragmentActivity {
                             @Override
                             public void run() {
                                 if (isDestroyed() || isFinishing()) return;
-                                if ("ok".equals(body)) {
+                                continueBtn.setEnabled(true);
+                                continueBtn.setText(R.string.Continue);
+                                if (!glview.cubeReady() || !cubeString.equals(glview.getGlrenderer().getCube().getCubeRepresentationByFaces())) {
+                                    Toast.makeText(getApplicationContext(), "Cube changed. Tap Continue again.", Toast.LENGTH_SHORT).show();
+                                    return;
+                                }
+                                if ("ok".equals(body.trim())) {
                                     instructionText.setVisibility(View.GONE);
                                     v.setVisibility(View.GONE);
                                     solveBtn.setVisibility(View.VISIBLE);
@@ -140,7 +151,7 @@ public class PlayingWithScannedCube extends FragmentActivity {
                                     saveCubeState(colors, null);
                                     glview.setMode(3);
                                 } else
-                                    Toast.makeText(getApplicationContext(), "error, not a valid cube", Toast.LENGTH_SHORT).show();
+                                    Toast.makeText(getApplicationContext(), "Check the sticker colors. This cube could not be validated.", Toast.LENGTH_SHORT).show();
                             }
                         });
                     }
@@ -262,6 +273,7 @@ public class PlayingWithScannedCube extends FragmentActivity {
                     return;
                 }
                 solveBtn.setEnabled(false);
+                solveBtn.setText(R.string.solve_waiting);
                 String cubeString = glview.getGlrenderer().getCube().getCubeRepresentationByFaces();
                 List<String> colors = glview.getGlrenderer().getCube().getColors();
                 RequestBody formbody = new FormBody.Builder()
@@ -279,7 +291,8 @@ public class PlayingWithScannedCube extends FragmentActivity {
                             public void run() {
                                 if (isDestroyed() || isFinishing()) return;
                                 solveBtn.setEnabled(true);
-                                Toast.makeText(getApplicationContext(), "Could not get a solution. Try again.", Toast.LENGTH_SHORT).show();
+                                solveBtn.setText(R.string.solve);
+                                Toast.makeText(getApplicationContext(), R.string.solution_unavailable, Toast.LENGTH_LONG).show();
                             }
                         });
                     }
@@ -298,11 +311,12 @@ public class PlayingWithScannedCube extends FragmentActivity {
                             @Override
                             public void run() {
                                 if (isDestroyed() || isFinishing()) return;
+                                solveBtn.setText(R.string.solve);
                                 if (solutions.length == 3) {
                                     String[] numOfSteps = {String.valueOf(solutions[0].isEmpty() ? 0 : solutions[0].split(",").length), String.valueOf(solutions[1].isEmpty() ? 0 : solutions[1].split(",").length), String.valueOf(solutions[2].isEmpty() ? 0 : solutions[2].split(" ").length)};
                                     String[] algorithms = new String[]{"Beginner, steps: " + numOfSteps[0], "CFOP, steps: " + numOfSteps[1], "Kociemba, steps: " + numOfSteps[2]};
                                     new AlertDialog.Builder(PlayingWithScannedCube.this)
-                                            .setTitle("choose a solving method!")
+                                            .setTitle("Choose a solving method")
                                             .setItems(algorithms, new DialogInterface.OnClickListener() {
                                                 @Override
                                                 public void onClick(DialogInterface dialog, int which) {
@@ -331,7 +345,8 @@ public class PlayingWithScannedCube extends FragmentActivity {
                                                 if (!glview.getGlrenderer().getSolveFlag()) solveBtn.setEnabled(true);
                                             });
                                 } else {
-                                    Toast.makeText(getApplicationContext(), "error", Toast.LENGTH_SHORT).show();
+                                    solveBtn.setEnabled(true);
+                                    Toast.makeText(getApplicationContext(), "No solution returned. Check the cube and try again.", Toast.LENGTH_SHORT).show();
                                 }
                             }
                         });
@@ -420,7 +435,7 @@ public class PlayingWithScannedCube extends FragmentActivity {
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
-                            Toast.makeText(getApplicationContext(), "server down", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(getApplicationContext(), R.string.server_unreachable, Toast.LENGTH_SHORT).show();
                         }
                     });
                 }
@@ -434,8 +449,7 @@ public class PlayingWithScannedCube extends FragmentActivity {
         stepIndex = 0;
         isPaused = true;
         playBtn.setVisibility(View.VISIBLE);
-        slider.setVisibility(View.VISIBLE);
-        sliderText.setVisibility(View.VISIBLE);
+        playbackSpeed.setVisibility(View.VISIBLE);
         undoBtn.setVisibility(View.GONE);
         solveBtn.setVisibility(View.GONE);
         solvingNotations.setText(Arrays.toString(steps));
@@ -473,8 +487,7 @@ public class PlayingWithScannedCube extends FragmentActivity {
         playBtn.setVisibility(View.GONE);
         pauseBtn.setVisibility(View.GONE);
         undoBtn.setVisibility(View.GONE);
-        slider.setVisibility(View.GONE);
-        sliderText.setVisibility(View.GONE);
+        playbackSpeed.setVisibility(View.GONE);
     }
 
     @Override protected void onPause() {

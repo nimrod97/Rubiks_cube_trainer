@@ -47,7 +47,7 @@ public class CubeGLActivity extends FragmentActivity {
     public ImageView playBtn;
     public ImageView pauseBtn;
     public SeekBar slider;
-    public TextView sliderText;
+    private View playbackSpeed;
     private TextView solvingNotations;
     public TextView solveAloneGreeting;
     private OkHttpClient okHttpClient;
@@ -56,6 +56,7 @@ public class CubeGLActivity extends FragmentActivity {
     private String solvingMethod;
     private volatile int stepIndex;
     private String[] steps;
+    private int gameRevision;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -72,7 +73,7 @@ public class CubeGLActivity extends FragmentActivity {
         playBtn = findViewById(R.id.play_btn);
         pauseBtn = findViewById(R.id.pause_btn);
         slider = findViewById(R.id.slider);
-        sliderText = findViewById(R.id.slider_text);
+        playbackSpeed = findViewById(R.id.playback_speed_controls);
         solvingNotations = findViewById(R.id.solve_notations);
         solveAloneGreeting = findViewById(R.id.solve_alone_greeting);
         okHttpClient = PlayerApi.client(this);
@@ -195,6 +196,8 @@ public class CubeGLActivity extends FragmentActivity {
                     return;
                 }
                 solveBtn.setEnabled(false);
+                solveBtn.setText(R.string.solve_waiting);
+                int requestedGame = gameRevision;
                 String cubeString = glview.getGlrenderer().getCube().getCubeRepresentationByFaces();
                 List<String> colors = glview.getGlrenderer().getCube().getColors();
                 RequestBody formbody = new FormBody.Builder()
@@ -210,9 +213,10 @@ public class CubeGLActivity extends FragmentActivity {
                         runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
-                                if (isDestroyed() || isFinishing()) return;
+                                if (isDestroyed() || isFinishing() || requestedGame != gameRevision) return;
                                 solveBtn.setEnabled(true);
-                                Toast.makeText(getApplicationContext(), "Could not get a solution. Try again.", Toast.LENGTH_SHORT).show();
+                                solveBtn.setText(R.string.solve);
+                                Toast.makeText(getApplicationContext(), R.string.solution_unavailable, Toast.LENGTH_LONG).show();
                             }
                         });
                     }
@@ -230,12 +234,13 @@ public class CubeGLActivity extends FragmentActivity {
                         runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
-                                if (isDestroyed() || isFinishing()) return;
+                                if (isDestroyed() || isFinishing() || requestedGame != gameRevision) return;
+                                solveBtn.setText(R.string.solve);
                                 if (solutions.length == 3) {
                                     String[] numOfSteps = {String.valueOf(solutions[0].isEmpty() ? 0 : solutions[0].split(",").length), String.valueOf(solutions[1].isEmpty() ? 0 : solutions[1].split(",").length), String.valueOf(solutions[2].isEmpty() ? 0 : solutions[2].split(" ").length)};
                                     String[] algorithms = new String[]{"Beginner, steps: " + numOfSteps[0], "CFOP, steps: " + numOfSteps[1], "Kociemba, steps: " + numOfSteps[2]};
                                     new AlertDialog.Builder(CubeGLActivity.this)
-                                            .setTitle("choose a solving method!")
+                                            .setTitle("Choose a solving method")
                                             .setItems(algorithms, new DialogInterface.OnClickListener() {
                                                 @Override
                                                 public void onClick(DialogInterface dialog, int which) {
@@ -275,14 +280,7 @@ public class CubeGLActivity extends FragmentActivity {
             }
         });
 
-        replayBtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent intent = new Intent(CubeGLActivity.this, CubeGLActivity.class);
-                startActivity(intent);
-                finish();
-            }
-        });
+        replayBtn.setOnClickListener(view -> restartGame());
 
         backToHomeBtn.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -295,7 +293,43 @@ public class CubeGLActivity extends FragmentActivity {
 
     }
 
+    private void restartGame() {
+        if (glview.getGlrenderer().getCube() == null) return;
+        gameRevision++;
+        playback.removeCallbacks(nextMove);
+        isPaused = true;
+        replayBtn.setEnabled(false);
+        solveBtn.setEnabled(false);
+        shuffleBtn.setEnabled(false);
+        playBtn.setVisibility(View.GONE);
+        pauseBtn.setVisibility(View.GONE);
+        glview.restartVirtualGame(restarted -> {
+            if (isDestroyed() || isFinishing()) return;
+            replayBtn.setEnabled(true);
+            solveBtn.setEnabled(true);
+            shuffleBtn.setEnabled(true);
+            if (!restarted) {
+                Toast.makeText(this, R.string.restart_failed, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            stepIndex = 0;
+            steps = null;
+            solvingMethod = null;
+            slider.setProgress(4);
+            rotationSpeed = 1000;
+            solveBtn.setText(R.string.solve);
+            solveBtn.setVisibility(View.VISIBLE);
+            shuffleBtn.setVisibility(View.VISIBLE);
+            undoBtn.setVisibility(View.VISIBLE);
+            solvingNotations.setVisibility(View.GONE);
+            playbackSpeed.setVisibility(View.GONE);
+            solveAloneGreeting.setVisibility(View.GONE);
+            backToHomeBtn.setVisibility(View.GONE);
+        });
+    }
+
     public void saveCubeState(List<String> colors, String[] solutions) {
+        int requestedGame = gameRevision;
         String override = "true";
         if (!glview.getGlrenderer().isSaveCubeFlag())//the user didn't touch the cube and pressed solve
             override = "false";
@@ -315,7 +349,7 @@ public class CubeGLActivity extends FragmentActivity {
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
-                        if (isDestroyed() || isFinishing()) return;
+                        if (isDestroyed() || isFinishing() || requestedGame != gameRevision) return;
                         Toast.makeText(getApplicationContext(), "This game could not be saved to history.", Toast.LENGTH_SHORT).show();
                         if (solutions != null) startSolving(solutions, false);
                     }
@@ -325,7 +359,11 @@ public class CubeGLActivity extends FragmentActivity {
             @Override
             public void onResponse(@NotNull Call call, @NotNull Response response) throws IOException {
                 response.close();
-                runOnUiThread(() -> { if (!isFinishing() && !isDestroyed()) startSolving(solutions, true); });
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed() && requestedGame == gameRevision && solutions != null) {
+                        startSolving(solutions, true);
+                    }
+                });
             }
         });
     }
@@ -354,7 +392,7 @@ public class CubeGLActivity extends FragmentActivity {
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
-                            Toast.makeText(getApplicationContext(), "server down", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(getApplicationContext(), R.string.server_unreachable, Toast.LENGTH_SHORT).show();
                         }
                     });
                 }
@@ -368,8 +406,7 @@ public class CubeGLActivity extends FragmentActivity {
         stepIndex = 0;
         isPaused = true;
         playBtn.setVisibility(View.VISIBLE);
-        slider.setVisibility(View.VISIBLE);
-        sliderText.setVisibility(View.VISIBLE);
+        playbackSpeed.setVisibility(View.VISIBLE);
         undoBtn.setVisibility(View.GONE);
         solveBtn.setVisibility(View.GONE);
         shuffleBtn.setVisibility(View.GONE);
@@ -408,8 +445,7 @@ public class CubeGLActivity extends FragmentActivity {
         playBtn.setVisibility(View.GONE);
         pauseBtn.setVisibility(View.GONE);
         undoBtn.setVisibility(View.GONE);
-        slider.setVisibility(View.GONE);
-        sliderText.setVisibility(View.GONE);
+        playbackSpeed.setVisibility(View.GONE);
     }
 
     @Override protected void onPause() {

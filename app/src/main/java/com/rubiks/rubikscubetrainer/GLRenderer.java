@@ -44,7 +44,7 @@ import okhttp3.Response;
 // For this, the class uses the openGL library.
 
 public class GLRenderer extends Activity implements GLSurfaceView.Renderer {
-    private final String gameId = java.util.UUID.randomUUID().toString();
+    private volatile String gameId = java.util.UUID.randomUUID().toString();
 
     public String getGameId() {
         return gameId;
@@ -174,11 +174,29 @@ public class GLRenderer extends Activity implements GLSurfaceView.Renderer {
             cube = new ScannedCube(textures);
         else if (this.mode == 2)
             cube = new SavedCube(textures);
-        else if (mode == 0) {
-            Cube virtualCube = new Cube(textures);
-            virtualCube.scrambleBeforeFirstFrame(20);
-            cube = virtualCube;
+        else if (mode == 0)
+            cube = newVirtualCube();
+    }
+
+    private Cube newVirtualCube() throws JSONException {
+        Cube virtualCube = new Cube(textures);
+        virtualCube.scrambleBeforeFirstFrame(20);
+        return virtualCube;
+    }
+
+    void restartVirtualGame() throws JSONException {
+        Cube nextCube = newVirtualCube();
+        synchronized (matrixLock) {
+            LastRot.setIdentity();
+            ThisRot.setIdentity();
         }
+        selectedParts.clear();
+        isDragged = false;
+        solveFlag = false;
+        saveCubeFlag = false;
+        solvedByMyselfFlag = false;
+        cube = nextCube;
+        gameId = java.util.UUID.randomUUID().toString();
     }
 
     public void mix() {
@@ -290,8 +308,8 @@ public class GLRenderer extends Activity implements GLSurfaceView.Renderer {
                         ((CubeGLActivity) context).undoBtn.setVisibility(View.INVISIBLE);
                         ((CubeGLActivity) context).playBtn.setVisibility(View.INVISIBLE);
                         ((CubeGLActivity) context).pauseBtn.setVisibility(View.INVISIBLE);
-                        ((CubeGLActivity) context).slider.setVisibility(View.INVISIBLE);
-                        ((CubeGLActivity) context).sliderText.setVisibility(View.INVISIBLE);
+                        ((CubeGLActivity) context).findViewById(R.id.playback_speed_controls)
+                                .setVisibility(View.GONE);
                     }
                 });
 
@@ -306,8 +324,8 @@ public class GLRenderer extends Activity implements GLSurfaceView.Renderer {
                         ((PlayingWithScannedCube) context).undoBtn.setVisibility(View.INVISIBLE);
                         ((PlayingWithScannedCube) context).playBtn.setVisibility(View.INVISIBLE);
                         ((PlayingWithScannedCube) context).pauseBtn.setVisibility(View.INVISIBLE);
-                        ((PlayingWithScannedCube) context).slider.setVisibility(View.INVISIBLE);
-                        ((PlayingWithScannedCube) context).sliderText.setVisibility(View.INVISIBLE);
+                        ((PlayingWithScannedCube) context).findViewById(R.id.playback_speed_controls)
+                                .setVisibility(View.GONE);
                     }
                 });
             }
@@ -324,7 +342,7 @@ public class GLRenderer extends Activity implements GLSurfaceView.Renderer {
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
-                            Toast.makeText(context, "server down", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(context, R.string.server_unreachable, Toast.LENGTH_SHORT).show();
                         }
                     });
                 }
@@ -355,7 +373,7 @@ public class GLRenderer extends Activity implements GLSurfaceView.Renderer {
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
-                        Toast.makeText(context, "server down", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(context, R.string.server_unreachable, Toast.LENGTH_SHORT).show();
                     }
                 });
             }

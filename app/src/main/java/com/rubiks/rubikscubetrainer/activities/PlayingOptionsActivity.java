@@ -27,8 +27,7 @@ import com.rubiks.rubikscubetrainer.fragments.StatsFragment;
 
 public class PlayingOptionsActivity extends AppCompatActivity
         implements NavigationView.OnNavigationItemSelectedListener {
-
-
+    private static final String SECTION_TITLE = "section_title";
 
     private androidx.appcompat.widget.Toolbar mToolBar;
     private DrawerLayout mDrawerLayout;
@@ -42,8 +41,18 @@ public class PlayingOptionsActivity extends AppCompatActivity
         setUpToolBarMenu();
         setUpNavigationDrawerMenu();
 
-        getSupportFragmentManager().beginTransaction().replace(R.id.fragment_container,
-                new HomeFragment()).commit();
+        if (savedInstanceState == null) {
+            getSupportFragmentManager().beginTransaction().replace(R.id.fragment_container,
+                    new HomeFragment()).commit();
+        } else {
+            mToolBar.setTitle(savedInstanceState.getString(SECTION_TITLE, "Home"));
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle state) {
+        state.putString(SECTION_TITLE, mToolBar.getTitle().toString());
+        super.onSaveInstanceState(state);
     }
 
     private void setUpToolBarMenu() {
@@ -63,8 +72,13 @@ public class PlayingOptionsActivity extends AppCompatActivity
 
     @Override
     public boolean onNavigationItemSelected(@NonNull MenuItem item) {
+        openSection(item.getItemId());
+        return true;
+    }
+
+    public void openSection(int section) {
         closeDrawer();
-        switch (item.getItemId()) {
+        switch (section) {
             case R.id.home_id:
                 if (mToolBar.getTitle().charAt(0) != 'H') {
                     mToolBar.setTitle("Home");
@@ -97,7 +111,6 @@ public class PlayingOptionsActivity extends AppCompatActivity
                 finishAffinity();
                 break;
         }
-        return true;
     }
 
     private void closeDrawer() {
@@ -108,6 +121,8 @@ public class PlayingOptionsActivity extends AppCompatActivity
     public void onBackPressed() {
         if (mDrawerLayout.isDrawerOpen(GravityCompat.START))
             closeDrawer();
+        else if (!"Home".contentEquals(mToolBar.getTitle()))
+            openSection(R.id.home_id);
         else {
             super.onBackPressed();
         }

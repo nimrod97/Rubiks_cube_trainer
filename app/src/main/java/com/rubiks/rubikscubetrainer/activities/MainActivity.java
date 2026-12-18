@@ -17,8 +17,6 @@ import java.io.IOException;
 
 import okhttp3.Call;
 import okhttp3.Callback;
-import okhttp3.FormBody;
-import okhttp3.Request;
 import okhttp3.Response;
 
 public class MainActivity extends AppCompatActivity {
@@ -47,14 +45,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void register() {
-        String name = PlayerApi.name(this);
-        signInButton.setVisibility(View.INVISIBLE);
+        signInButton.setVisibility(View.GONE);
         signInMessage.setText(R.string.connecting);
-        FormBody form = new FormBody.Builder().add("username", name).build();
-        Request request = new Request.Builder()
-                .url(getString(R.string.SERVER_URL) + "/register_to_DB").post(form).build();
         if (registration != null) registration.cancel();
-        registration = PlayerApi.client(this).newCall(request);
+        registration = PlayerApi.client(this).newCall(PlayerApi.registrationRequest(this));
         registration.enqueue(new Callback() {
             @Override
             public void onFailure(@NonNull Call call, @NonNull IOException error) {
@@ -65,7 +59,7 @@ public class MainActivity extends AppCompatActivity {
             public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
                 try (Response reply = response) {
                     String body = reply.isSuccessful() && reply.body() != null ? reply.body().string() : "";
-                    completeRegistration(call, body.equals("profile ready"));
+                    completeRegistration(call, body.trim().equals("profile ready"));
                 } catch (IOException e) {
                     completeRegistration(call, false);
                 }
