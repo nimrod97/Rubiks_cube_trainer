@@ -29,6 +29,15 @@
                 android:padding="16dp">
 
                 <TextView
+                    android:id="@+id/player_display_name"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="12dp"
+                    android:textColor="@color/trainer_muted"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
+
+                <TextView
                     android:id="@+id/instructions_text"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -109,15 +118,6 @@
 
                 <include layout="@layout/playback_speed_controls" />
 
-                <TextView
-                    android:id="@+id/solve_notations"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="8dp"
-                    android:textColor="@color/trainer_text"
-                    android:textSize="16sp"
-                    android:visibility="gone" />
-
 
             </LinearLayout>
         </ScrollView>
@@ -132,13 +132,39 @@
             android:paddingEnd="16dp"
             android:paddingBottom="16dp">
 
-            <Button
-                android:id="@+id/replay"
-                style="@style/TrainerButton"
+            <TextView
+                android:id="@+id/solve_notations"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Scan another cube"
-                android:layout_marginTop="12dp" />
+                android:layout_marginBottom="8dp"
+                android:textColor="@color/trainer_text"
+                android:textSize="16sp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/replay"
+                    style="@style/TrainerButton"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="wrap_content"
+                    android:text="Scan another cube" />
+
+                <Button
+                    android:id="@+id/all_solution_steps"
+                    style="@style/TrainerButton.Primary"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:text="@string/all_solution_steps"
+                    android:visibility="gone" />
+            </LinearLayout>
 
             <Button
                 android:id="@+id/back_to_home_screen"
