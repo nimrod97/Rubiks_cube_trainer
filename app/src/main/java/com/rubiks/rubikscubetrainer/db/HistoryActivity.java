@@ -109,7 +109,11 @@ abstract class HistoryActivity extends AppCompatActivity {
                 try {
                     int count = Integer.parseInt(line.substring(separator + 1).trim());
                     String name = line.substring(0, separator).trim();
-                    if (name.equals(PlayerApi.name(this))) name = getString(R.string.history_you);
+                    if (name.equals(PlayerApi.name(this))) {
+                        String localName = PlayerApi.displayName(this);
+                        name = localName.isEmpty() ? getString(R.string.history_you)
+                                : getString(R.string.named_player_you, localName);
+                    }
                     String games = getResources().getQuantityString(R.plurals.history_game_count, count, count);
                     entry = new Entry(name + "\n" + games, null);
                 } catch (NumberFormatException ignored) {

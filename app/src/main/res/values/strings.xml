@@ -128,4 +128,22 @@
     <string name="playback_speed">Playback speed</string>
     <string name="playback_slow">Slow</string>
     <string name="playback_fast">Fast</string>
+    <string name="all_solution_steps">All steps</string>
+    <string name="current_solution_step">Move %1$d of %2$d: %3$s</string>
+    <string name="solution_step_row">%1$d. %2$s</string>
+    <string name="already_solved">This cube is already solved.</string>
+    <plurals name="all_steps_title">
+        <item quantity="one">All steps (%d move)</item>
+        <item quantity="other">All steps (%d moves)</item>
+    </plurals>
+    <plurals name="solution_finished">
+        <item quantity="one">Solution complete · %d move</item>
+        <item quantity="other">Solution complete · %d moves</item>
+    </plurals>
+    <string name="edit_player_name">Set display name</string>
+    <string name="player_name_hint">Display name</string>
+    <string name="player_name_local">This name appears on this phone.</string>
+    <string name="save_player_name">Save</string>
+    <string name="playing_as">Playing as %1$s</string>
+    <string name="named_player_you">%1$s (you)</string>
 </resources>

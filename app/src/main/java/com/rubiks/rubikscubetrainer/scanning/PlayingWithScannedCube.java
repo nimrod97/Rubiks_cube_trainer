@@ -6,7 +6,6 @@ import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.os.Bundle;
-import android.text.Html;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
@@ -19,12 +18,12 @@ import androidx.fragment.app.FragmentActivity;
 
 import com.rubiks.rubikscubetrainer.GLView;
 import com.rubiks.rubikscubetrainer.R;
+import com.rubiks.rubikscubetrainer.SolutionSteps;
 import com.rubiks.rubikscubetrainer.activities.PlayingOptionsActivity;
 
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.util.Arrays;
 import java.util.List;
 
 import okhttp3.Call;
@@ -43,7 +42,7 @@ public class PlayingWithScannedCube extends FragmentActivity {
     private GLView glview;
     public ImageView undoBtn;
     public Button solveBtn;
-    private TextView solvingNotations;
+    private SolutionSteps solutionSteps;
     public TextView solveAloneGreeting;
     private OkHttpClient okHttpClient;
     private Button continueBtn;
@@ -81,7 +80,6 @@ public class PlayingWithScannedCube extends FragmentActivity {
         glview = findViewById(R.id.glview);
         undoBtn = findViewById(R.id.undo_btn);
         solveBtn = findViewById(R.id.solve);
-        solvingNotations = findViewById(R.id.solve_notations);
         solveAloneGreeting = findViewById(R.id.solve_alone_greeting);
         okHttpClient = PlayerApi.client(this);
         continueBtn = findViewById(R.id.Continue);
@@ -89,6 +87,15 @@ public class PlayingWithScannedCube extends FragmentActivity {
         backToHomeBtn = findViewById(R.id.back_to_home_screen);
         playBtn = findViewById(R.id.play_btn);
         pauseBtn = findViewById(R.id.pause_btn);
+        solutionSteps = new SolutionSteps(this, () -> {
+            if (pauseBtn.isShown()) pauseBtn.performClick();
+        });
+        String displayName = PlayerApi.displayName(this);
+        if (!displayName.isEmpty()) {
+            TextView playerName = findViewById(R.id.player_display_name);
+            playerName.setText(getString(R.string.playing_as, displayName));
+            playerName.setVisibility(View.VISIBLE);
+        }
         slider = findViewById(R.id.slider);
         playbackSpeed = findViewById(R.id.playback_speed_controls);
         instructionText = findViewById(R.id.instructions_text);
@@ -176,7 +183,7 @@ public class PlayingWithScannedCube extends FragmentActivity {
 
                         stepIndex--;
                         glview.getGlrenderer().getCube().beginRotate(lastStep.toString());
-                        highlightMove(stepIndex);
+                        solutionSteps.highlight(stepIndex);
 
                     }
                 } else
@@ -452,8 +459,7 @@ public class PlayingWithScannedCube extends FragmentActivity {
         playbackSpeed.setVisibility(View.VISIBLE);
         undoBtn.setVisibility(View.GONE);
         solveBtn.setVisibility(View.GONE);
-        solvingNotations.setText(Arrays.toString(steps));
-        solvingNotations.setVisibility(View.VISIBLE);
+        solutionSteps.show(steps);
         if (steps.length == 0) finishPlayback();
     }
 
@@ -466,22 +472,16 @@ public class PlayingWithScannedCube extends FragmentActivity {
             } else if (stepIndex == steps.length) {
                 finishPlayback();
             } else {
-                highlightMove(stepIndex);
+                solutionSteps.highlight(stepIndex);
                 glview.getGlrenderer().getCube().beginRotate(steps[stepIndex++].trim());
                 playback.postDelayed(this, rotationSpeed);
             }
         }
     };
 
-    private void highlightMove(int index) {
-        String[] labels = steps.clone();
-        labels[index] = "<b>" + labels[index] + "</b>";
-        solvingNotations.setText(Html.fromHtml(String.join(", ", labels)));
-    }
-
     private void finishPlayback() {
         isPaused = true;
-        solvingNotations.setVisibility(View.GONE);
+        solutionSteps.finish();
         replayBtn.setVisibility(View.VISIBLE);
         backToHomeBtn.setVisibility(View.VISIBLE);
         playBtn.setVisibility(View.GONE);

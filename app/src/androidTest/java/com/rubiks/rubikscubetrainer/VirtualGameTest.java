@@ -10,6 +10,7 @@ import android.app.Instrumentation;
 import android.content.ContentValues;
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.net.Uri;
@@ -25,6 +26,7 @@ import android.view.inspector.WindowInspector;
 import android.widget.ListView;
 import android.widget.TextView;
 
+import androidx.core.graphics.ColorUtils;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
@@ -43,6 +45,7 @@ import com.rubiks.rubikscubetrainer.db.MyLastGames;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -135,6 +138,76 @@ public class VirtualGameTest {
             });
             savePlayScreenshot("practice-menu", PlayingOptionsActivity.class);
         }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 29)
+    public void longSolutionKeepsItsLastMoveReachable() {
+        try (ActivityScenario<CubeGLActivity> scenario = ActivityScenario.launch(CubeGLActivity.class)) {
+            awaitReadyGame(null);
+            scenario.onActivity(activity -> {
+                String[] moves = new String[130];
+                Arrays.fill(moves, "U");
+                moves[moves.length - 1] = "R2";
+                SolutionSteps steps = new SolutionSteps(activity, () -> {});
+                steps.show(moves);
+                steps.finish();
+            });
+            clickVisibleControl(CubeGLActivity.class, R.id.all_solution_steps);
+            long deadline = SystemClock.uptimeMillis() + 15_000;
+            AtomicReference<TextView> lastMove = new AtomicReference<>();
+            while (lastMove.get() == null && SystemClock.uptimeMillis() < deadline) {
+                InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                    for (View window : WindowInspector.getGlobalWindowViews()) {
+                        ArrayList<View> rows = new ArrayList<>();
+                        window.findViewsWithText(rows, "130. R2", View.FIND_VIEWS_WITH_TEXT);
+                        for (View row : rows) {
+                            if (row instanceof TextView && "130. R2".contentEquals(((TextView) row).getText())
+                                    && row.getGlobalVisibleRect(new Rect())) {
+                                lastMove.set((TextView) row);
+                                return;
+                            }
+                        }
+                        rows.clear();
+                        window.findViewsWithText(rows, "1. U", View.FIND_VIEWS_WITH_TEXT);
+                        for (View row : rows) {
+                            if (row.getParent() instanceof ListView && row.isLaidOut()) {
+                                ListView list = (ListView) row.getParent();
+                                assertEquals(130, list.getCount());
+                                list.setSelection(129);
+                                break;
+                            }
+                        }
+                    }
+                });
+                SystemClock.sleep(100);
+            }
+            assertNotNull("The last move in a long solution must be visible", lastMove.get());
+            assertReadableRow(lastMove.get());
+        }
+    }
+
+    private void assertReadableRow(TextView row) {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            assertTrue("The last solution row must still be on screen", row.isShown());
+            assertTrue("The solution list uses its own explicit colors",
+                    !((ListView) row.getParent()).isForceDarkAllowed());
+            Bitmap sample = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+            try {
+                // Sample the row beyond its short move label.
+                int backgroundX = row.getWidth()
+                        * (row.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL ? 1 : 3) / 4;
+                Canvas canvas = new Canvas(sample);
+                canvas.translate(-backgroundX, -row.getHeight() / 2);
+                row.draw(canvas);
+                int background = sample.getPixel(0, 0);
+                double contrast = ColorUtils.calculateContrast(row.getCurrentTextColor(), background);
+                assertTrue("Solution moves must contrast with the rendered row background: " + contrast,
+                        contrast >= 4.5);
+            } finally {
+                sample.recycle();
+            }
+        });
     }
 
     private boolean capturePlayScreenshots() {

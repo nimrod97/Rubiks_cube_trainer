@@ -37,6 +37,14 @@ public final class PlayerApi {
         return profile(context).getString("name", "");
     }
 
+    public static String displayName(Context context) {
+        return profile(context).getString("local_display_name", "");
+    }
+
+    public static void setDisplayName(Context context, String name) {
+        profile(context).edit().putString("local_display_name", name.trim()).apply();
+    }
+
     public static Request registrationRequest(Context context) {
         return new Request.Builder()
                 .url(context.getString(R.string.SERVER_URL) + "/register_to_DB")
