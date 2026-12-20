@@ -10,6 +10,7 @@ import android.app.Instrumentation;
 import android.content.ContentValues;
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.net.Uri;
@@ -182,31 +183,31 @@ public class VirtualGameTest {
                 SystemClock.sleep(100);
             }
             assertNotNull("The last move in a long solution must be visible", lastMove.get());
-            assertReadableOnScreen(lastMove.get());
+            assertReadableRow(lastMove.get());
         }
     }
 
-    private void assertReadableOnScreen(TextView row) {
-        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
-        int[] position = new int[2];
-        int[] textColor = new int[1];
-        instrumentation.runOnMainSync(() -> {
-            row.getLocationOnScreen(position);
-            // Sample the row beyond its short move label.
-            position[0] += row.getWidth() * (row.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL ? 1 : 3) / 4;
-            position[1] += row.getHeight() / 2;
-            textColor[0] = row.getCurrentTextColor();
+    private void assertReadableRow(TextView row) {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            assertTrue("The last solution row must still be on screen", row.isShown());
+            assertTrue("The solution list uses its own explicit colors",
+                    !((ListView) row.getParent()).isForceDarkAllowed());
+            Bitmap sample = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+            try {
+                // Sample the row beyond its short move label.
+                int backgroundX = row.getWidth()
+                        * (row.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL ? 1 : 3) / 4;
+                Canvas canvas = new Canvas(sample);
+                canvas.translate(-backgroundX, -row.getHeight() / 2);
+                row.draw(canvas);
+                int background = sample.getPixel(0, 0);
+                double contrast = ColorUtils.calculateContrast(row.getCurrentTextColor(), background);
+                assertTrue("Solution moves must contrast with the rendered row background: " + contrast,
+                        contrast >= 4.5);
+            } finally {
+                sample.recycle();
+            }
         });
-        Bitmap screenshot = instrumentation.getUiAutomation().takeScreenshot();
-        assertNotNull("The solution list should be rendered on screen", screenshot);
-        try {
-            int background = screenshot.getPixel(position[0], position[1]);
-            double contrast = ColorUtils.calculateContrast(textColor[0], background);
-            assertTrue("Solution moves must contrast with the rendered row background: " + contrast,
-                    contrast >= 4.5);
-        } finally {
-            screenshot.recycle();
-        }
     }
 
     private boolean capturePlayScreenshots() {

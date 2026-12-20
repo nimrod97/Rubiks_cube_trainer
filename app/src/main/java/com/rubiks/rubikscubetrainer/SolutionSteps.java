@@ -2,9 +2,11 @@ package com.rubiks.rubikscubetrainer;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.os.Build;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.ListView;
 import android.widget.TextView;
 
 /** Keeps the current move visible and presents the whole solution in a scrollable list. */
@@ -69,6 +71,10 @@ public final class SolutionSteps {
                 .setAdapter(adapter, null)
                 .setPositiveButton(android.R.string.ok, null)
                 .show();
-        dialog.getListView().setSelection(activeMove);
+        ListView list = dialog.getListView();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            list.setForceDarkAllowed(false);
+        }
+        list.setSelection(activeMove);
     }
 }
