@@ -27,9 +27,6 @@ import org.opencv.core.Point;
 import org.opencv.core.Scalar;
 
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 
 // This activity is responsible for scanning the cube face after face
@@ -65,7 +62,6 @@ public class ScanningActivity extends Activity implements CvCameraViewListener2 
             new Point(-1, -1), new Point(0, -1), new Point(1, -1),
             new Point(-1, 0), new Point(0, 0), new Point(1, 0),
             new Point(-1, 1), new Point(0, 1), new Point(1, 1)};
-    public static Map<String, List<Character>> faces = new HashMap<>();
 
     private long timeOffset; // every 200ms we look in new frame for processing colors
 
@@ -89,7 +85,6 @@ public class ScanningActivity extends Activity implements CvCameraViewListener2 
             updatePrompt();
         });
         updatePrompt();
-        faces.clear();
         camera = findViewById(R.id.javaCameraView);
         camera.setCvCameraViewListener(this);
         saveFaceButton.setOnClickListener(new View.OnClickListener() {

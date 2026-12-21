@@ -20,7 +20,6 @@ import com.rubiks.rubikscubetrainer.db.CubeFromDB;
 import com.rubiks.rubikscubetrainer.db.SavedCube;
 import com.rubiks.rubikscubetrainer.matrix.MatrixGrabber;
 import com.rubiks.rubikscubetrainer.scanning.PlayingWithScannedCube;
-import com.rubiks.rubikscubetrainer.scanning.ScannedCube;
 
 import org.jetbrains.annotations.NotNull;
 import org.json.JSONException;
@@ -172,7 +171,7 @@ public class GLRenderer extends Activity implements GLSurfaceView.Renderer {
 
     public void createCube() throws JSONException {
         if (this.mode == 1)
-            cube = new ScannedCube(textures);
+            cube = new SavedCube(textures, ((PlayingWithScannedCube) context).getReviewColors());
         else if (this.mode == 2)
             cube = new SavedCube(textures, ((CubeFromDB) context).getSavedColors());
         else if (mode == 0)
@@ -399,27 +398,21 @@ public class GLRenderer extends Activity implements GLSurfaceView.Renderer {
                         switch ((int) (chosenColor)) {
                             case 0:
                                 cube.getParts().get(partId).setRectangle(new Rectangle(cube.getQuad(), textures.getTextureIdforResource(GLRenderer.WHITE)));
-                                ScannedCube.allColors.set(partId, 'W');
                                 break;
                             case 1:
                                 cube.getParts().get(partId).setRectangle(new Rectangle(cube.getQuad(), textures.getTextureIdforResource(GLRenderer.BLUE)));
-                                ScannedCube.allColors.set(partId, 'B');
                                 break;
                             case 2:
                                 cube.getParts().get(partId).setRectangle(new Rectangle(cube.getQuad(), textures.getTextureIdforResource(GLRenderer.RED)));
-                                ScannedCube.allColors.set(partId, 'R');
                                 break;
                             case 3:
                                 cube.getParts().get(partId).setRectangle(new Rectangle(cube.getQuad(), textures.getTextureIdforResource(GLRenderer.GREEN)));
-                                ScannedCube.allColors.set(partId, 'G');
                                 break;
                             case 4:
                                 cube.getParts().get(partId).setRectangle(new Rectangle(cube.getQuad(), textures.getTextureIdforResource(GLRenderer.YELLOW)));
-                                ScannedCube.allColors.set(partId, 'Y');
                                 break;
                             default:
                                 cube.getParts().get(partId).setRectangle(new Rectangle(cube.getQuad(), textures.getTextureIdforResource(GLRenderer.ORANGE)));
-                                ScannedCube.allColors.set(partId, 'O');
                                 break;
                         }
 

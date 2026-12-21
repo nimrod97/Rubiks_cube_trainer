@@ -5,6 +5,7 @@ import com.rubiks.rubikscubetrainer.PlayerApi;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
@@ -24,6 +25,7 @@ import com.rubiks.rubikscubetrainer.activities.PlayingOptionsActivity;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 import okhttp3.Call;
@@ -39,6 +41,8 @@ import okhttp3.Response;
 // and the suitable layout for it is the 'activity_playing_with_scanned_cube'
 
 public class PlayingWithScannedCube extends FragmentActivity {
+    private static final String REVIEW_COLORS = "reviewColors";
+    private String[] reviewColors;
     private GLView glview;
     public ImageView undoBtn;
     public Button solveBtn;
@@ -62,17 +66,24 @@ public class PlayingWithScannedCube extends FragmentActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        java.util.ArrayList<String> captured = getIntent().getStringArrayListExtra("faces");
+        ArrayList<String> captured = getIntent().getStringArrayListExtra("faces");
         if (captured == null || captured.size() != ScanSession.FACES.length) {
             startActivity(new Intent(this, ScanningActivity.class));
             finish();
             return;
         }
-        ScanningActivity.faces.clear();
-        for (int i = 0; i < captured.size(); i++) {
-            java.util.ArrayList<Character> stickers = new java.util.ArrayList<>();
-            for (char color : captured.get(i).toCharArray()) stickers.add(color);
-            ScanningActivity.faces.put(ScanSession.FACES[i], stickers);
+        String capturedColors = String.join("", captured);
+        if (!capturedColors.matches("[ROYGBW]{54}")) {
+            startActivity(new Intent(this, ScanningActivity.class));
+            finish();
+            return;
+        }
+        reviewColors = savedInstanceState == null ? null : savedInstanceState.getStringArray(REVIEW_COLORS);
+        if (reviewColors == null) {
+            reviewColors = new String[54];
+            for (int i = 0; i < reviewColors.length; i++) {
+                reviewColors[i] = String.valueOf(capturedColors.charAt(i));
+            }
         }
         setContentView(R.layout.activity_playing_with_scanned_cube);
         isPaused = true;
@@ -124,18 +135,17 @@ public class PlayingWithScannedCube extends FragmentActivity {
                             @Override
                             public void run() {
                                 if (isDestroyed() || isFinishing()) return;
-                                continueBtn.setEnabled(true);
-                                continueBtn.setText(R.string.Continue);
-                                Toast.makeText(getApplicationContext(), R.string.scan_validation_unavailable, Toast.LENGTH_LONG).show();
+                                showScanValidationMessage(R.string.scan_validation_unavailable);
                             }
                         });
                     }
 
                     @Override
                     public void onResponse(@NonNull Call call, @NonNull Response response) {
-                        final String body;
+                        final String result;
                         try (Response reply = response) {
-                            body = reply.isSuccessful() && reply.body() != null ? reply.body().string() : "";
+                            result = reply.isSuccessful() && reply.body() != null
+                                    ? reply.body().string().trim() : "";
                         } catch (IOException error) {
                             onFailure(call, error);
                             return;
@@ -144,21 +154,23 @@ public class PlayingWithScannedCube extends FragmentActivity {
                             @Override
                             public void run() {
                                 if (isDestroyed() || isFinishing()) return;
-                                continueBtn.setEnabled(true);
-                                continueBtn.setText(R.string.Continue);
                                 if (!glview.cubeReady() || !cubeString.equals(glview.getGlrenderer().getCube().getCubeRepresentationByFaces())) {
-                                    Toast.makeText(getApplicationContext(), "Cube changed. Tap Continue again.", Toast.LENGTH_SHORT).show();
+                                    showScanValidationMessage(R.string.scan_validation_changed);
                                     return;
                                 }
-                                if ("ok".equals(body.trim())) {
+                                if ("ok".equals(result)) {
+                                    continueBtn.setEnabled(true);
+                                    continueBtn.setText(R.string.Continue);
                                     instructionText.setVisibility(View.GONE);
                                     v.setVisibility(View.GONE);
                                     solveBtn.setVisibility(View.VISIBLE);
                                     undoBtn.setVisibility(View.VISIBLE);
                                     saveCubeState(colors, null);
                                     glview.setMode(3);
-                                } else
-                                    Toast.makeText(getApplicationContext(), "Check the sticker colors. This cube could not be validated.", Toast.LENGTH_SHORT).show();
+                                } else {
+                                    showScanValidationMessage("error".equals(result)
+                                            ? R.string.scan_validation_invalid : R.string.scan_validation_unavailable);
+                                }
                             }
                         });
                     }
@@ -381,6 +393,14 @@ public class PlayingWithScannedCube extends FragmentActivity {
 
     }
 
+    private void showScanValidationMessage(int message) {
+        continueBtn.setEnabled(true);
+        continueBtn.setText(R.string.Continue);
+        instructionText.setText(message);
+        instructionText.post(() -> instructionText.requestRectangleOnScreen(
+                new Rect(0, 0, instructionText.getWidth(), instructionText.getHeight())));
+    }
+
     public void saveCubeState(List<String> colors, String[] solutions) {
         String override = "true";
         if (!glview.getGlrenderer().getSolveFlag())
@@ -488,6 +508,21 @@ public class PlayingWithScannedCube extends FragmentActivity {
         pauseBtn.setVisibility(View.GONE);
         undoBtn.setVisibility(View.GONE);
         playbackSpeed.setVisibility(View.GONE);
+    }
+
+    public String[] getReviewColors() {
+        return reviewColors.clone();
+    }
+
+    @Override protected void onSaveInstanceState(@NonNull Bundle state) {
+        super.onSaveInstanceState(state);
+        if (glview == null || continueBtn.getVisibility() != View.VISIBLE) return;
+        if (glview.getGlrenderer().getCube() == null) {
+            state.putStringArray(REVIEW_COLORS, getReviewColors());
+        } else {
+            List<String> colors = glview.getGlrenderer().getCube().getColors();
+            state.putStringArray(REVIEW_COLORS, colors.toArray(new String[0]));
+        }
     }
 
     @Override protected void onPause() {

@@ -6,7 +6,7 @@ import com.rubiks.rubikscubetrainer.GLTextures;
 import com.rubiks.rubikscubetrainer.Rectangle;
 import org.json.JSONException;
 
-/** Displays the sticker arrangement recorded in game history. */
+/** Displays an existing arrangement of stickers from a scan or game history. */
 public class SavedCube extends Cube {
     public SavedCube(GLTextures textures, String[] colors) throws JSONException {
         super(textures);
@@ -34,7 +34,7 @@ public class SavedCube extends Cube {
             case "B": return GLRenderer.BLUE;
             case "Y": return GLRenderer.YELLOW;
             case "O": return GLRenderer.ORANGE;
-            default: throw new IllegalArgumentException("Invalid saved sticker");
+            default: throw new IllegalArgumentException("Invalid sticker color");
         }
     }
 }

@@ -113,7 +113,9 @@
     <string name="solve">Solve</string>
     <string name="restart_failed">Could not restart the cube. Try again.</string>
     <string name="solution_unavailable">Could not reach the solver. Check your connection and try again.</string>
-    <string name="scan_validation_unavailable">Could not check the cube online. Your scan is saved on this screen. Try again.</string>
+    <string name="scan_validation_unavailable">Could not check the cube online. Your scan is still here. Tap Continue to retry.</string>
+    <string name="scan_validation_invalid">These sticker colors cannot form a solvable cube. Tap any incorrect sticker to fix its color, then choose Continue.</string>
+    <string name="scan_validation_changed">The cube changed during the check. Tap Continue to check it again.</string>
     <string name="scan_validating">Checking cube...</string>
     <string name="scan_ready">Ready to capture</string>
     <string name="scan_hold">Hold still with all nine stickers inside the guide.</string>
