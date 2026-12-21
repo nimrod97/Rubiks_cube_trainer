@@ -91,7 +91,7 @@ abstract class HistoryActivity extends AppCompatActivity {
                     View button = card.findViewById(R.id.view_saved_cube);
                     button.setVisibility(View.VISIBLE);
                     button.setOnClickListener(view -> startActivity(
-                            new Intent(this, CubeFromDB.class).putExtra("colors", entry.colors)));
+                            new Intent(this, CubeFromDB.class).putExtra(CubeFromDB.EXTRA_COLORS, entry.colors)));
                 }
                 list.addView(card);
             }
@@ -158,12 +158,10 @@ abstract class HistoryActivity extends AppCompatActivity {
     private String[] colors(String value) {
         if (value == null) return null;
         String[] stickers = value.split(",", -1);
-        if (stickers.length != 54) return null;
         for (int index = 0; index < stickers.length; index++) {
             stickers[index] = stickers[index].trim();
-            if (!stickers[index].matches("[WRGBYO]")) return null;
         }
-        return stickers;
+        return SavedCube.canDisplay(stickers) ? stickers : null;
     }
 
     @Override protected void onDestroy() {
