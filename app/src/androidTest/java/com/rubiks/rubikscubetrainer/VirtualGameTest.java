@@ -260,6 +260,42 @@ public class VirtualGameTest {
         }
     }
 
+    @Test
+    public void shortWindowKeepsTheCubeAndAllowsScrollingToTheFooterActions() throws IOException {
+        Matcher previousSize = Pattern.compile("Override size: (\\d+x\\d+)").matcher(windowSize("wm size"));
+        Matcher previousDensity = Pattern.compile("Override density: (\\d+)").matcher(windowSize("wm density"));
+        String restoreSize = previousSize.find() ? previousSize.group(1) : "reset";
+        String restoreDensity = previousDensity.find() ? previousDensity.group(1) : "reset";
+        try {
+            windowSize("wm density 360");
+            windowSize("wm size 675x420");
+            try (ActivityScenario<CubeGLActivity> screen = ActivityScenario.launch(CubeGLActivity.class)) {
+                String game = awaitReadyGame(null);
+                screen.onActivity(activity -> activity.findViewById(R.id.back_to_home_screen).setVisibility(View.VISIBLE));
+                long deadline = SystemClock.uptimeMillis() + 15_000;
+                AtomicBoolean checked = new AtomicBoolean();
+                do {
+                    screen.onActivity(activity -> {
+                        GLView cube = activity.findViewById(R.id.glview);
+                        View back = activity.findViewById(R.id.back_to_home_screen);
+                        if (!cube.cubeReady() || !back.isLaidOut() || back.getHeight() == 0) return;
+                        back.requestRectangleOnScreen(new Rect(0, 0, back.getWidth(), back.getHeight()), true);
+                        Rect visible = new Rect();
+                        checked.set(cube.getWidth() > 0 && cube.getHeight() > 0
+                                && game.equals(cube.getGlrenderer().getGameId())
+                                && back.getGlobalVisibleRect(visible) && visible.height() == back.getHeight());
+                    });
+                    if (!checked.get()) SystemClock.sleep(100);
+                } while (!checked.get() && SystemClock.uptimeMillis() < deadline);
+                assertTrue("A short window must keep the cube visible and allow scrolling to the bottom action",
+                        checked.get());
+            }
+        } finally {
+            windowSize("wm size " + restoreSize);
+            windowSize("wm density " + restoreDensity);
+        }
+    }
+
     private String windowSize(String command) throws IOException {
         ParcelFileDescriptor output = InstrumentationRegistry.getInstrumentation()
                 .getUiAutomation().executeShellCommand(command);
