@@ -24,15 +24,18 @@ public class GameLayout extends LinearLayout {
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         int width = Math.max(0, MeasureSpec.getSize(widthSpec) - getPaddingLeft() - getPaddingRight());
         int height = Math.max(0, MeasureSpec.getSize(heightSpec) - getPaddingTop() - getPaddingBottom());
-        boolean wide = width > height;
+        int panelMinimum = getResources().getDimensionPixelSize(R.dimen.game_panel_min_width);
+        int previewMinimum = getResources().getDimensionPixelSize(R.dimen.game_preview_min_width);
+        boolean wide = width > height && width >= panelMinimum + previewMinimum;
         setOrientation(wide ? HORIZONTAL : VERTICAL);
         LayoutParams preview = (LayoutParams) getChildAt(0).getLayoutParams();
         LayoutParams panel = (LayoutParams) getChildAt(1).getLayoutParams();
         if (wide) {
-            preview.width = panel.width = 0;
+            preview.width = 0;
+            panel.width = Math.max(width * 2 / 5, panelMinimum);
             preview.height = panel.height = LayoutParams.MATCH_PARENT;
-            preview.weight = 3f;
-            panel.weight = 2f;
+            preview.weight = 1f;
+            panel.weight = 0f;
         } else {
             preview.width = panel.width = LayoutParams.MATCH_PARENT;
             preview.height = 0;

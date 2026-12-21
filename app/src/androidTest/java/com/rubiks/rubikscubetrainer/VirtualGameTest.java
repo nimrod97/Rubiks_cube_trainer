@@ -15,6 +15,7 @@ import android.graphics.Color;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
+import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.text.TextUtils;
@@ -42,14 +43,19 @@ import com.rubiks.rubikscubetrainer.activities.PlayingOptionsActivity;
 import com.rubiks.rubikscubetrainer.db.CubeFromDB;
 import com.rubiks.rubikscubetrainer.db.MyLastGames;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import okhttp3.FormBody;
 import okhttp3.HttpUrl;
@@ -184,6 +190,86 @@ public class VirtualGameTest {
             }
             assertNotNull("The last move in a long solution must be visible", lastMove.get());
             assertReadableRow(lastMove.get());
+        }
+    }
+
+    @Test
+    public void pausedPlaybackKeepsPlayAndUndoInOneRow() {
+        try (ActivityScenario<CubeGLActivity> scenario = ActivityScenario.launch(CubeGLActivity.class)) {
+            scenario.onActivity(activity -> {
+                activity.findViewById(R.id.solve).setVisibility(View.GONE);
+                activity.findViewById(R.id.shuffle).setVisibility(View.GONE);
+                activity.findViewById(R.id.play_btn).setVisibility(View.VISIBLE);
+                activity.findViewById(R.id.undo_btn).setVisibility(View.VISIBLE);
+                activity.findViewById(R.id.playback_speed_controls).setVisibility(View.VISIBLE);
+            });
+            long deadline = SystemClock.uptimeMillis() + 15_000;
+            while (!visibleControl(CubeGLActivity.class, R.id.play_btn, false)
+                    && SystemClock.uptimeMillis() < deadline) {
+                SystemClock.sleep(50);
+            }
+            scenario.onActivity(activity -> {
+                View play = activity.findViewById(R.id.play_btn);
+                View undo = activity.findViewById(R.id.undo_btn);
+                Rect playBounds = new Rect();
+                Rect undoBounds = new Rect();
+                assertTrue(play.getGlobalVisibleRect(playBounds));
+                assertTrue(undo.getGlobalVisibleRect(undoBounds));
+                assertEquals("Paused controls must share one row", playBounds.top, undoBounds.top);
+                assertEquals(play.getHeight(), playBounds.height());
+                assertEquals(undo.getHeight(), undoBounds.height());
+            });
+        }
+    }
+
+    @Test
+    public void resizingKeepsTheSameCubeAndItsControlsReachable() throws IOException {
+        Matcher previousSize = Pattern.compile("Override size: (\\d+x\\d+)").matcher(windowSize("wm size"));
+        String restore = previousSize.find() ? previousSize.group(1) : "reset";
+        try (ActivityScenario<CubeGLActivity> screen = ActivityScenario.launch(CubeGLActivity.class)) {
+            String game = awaitReadyGame(null);
+            Rect original = new Rect();
+            screen.onActivity(activity -> {
+                View root = activity.getWindow().getDecorView();
+                original.set(0, 0, root.getWidth(), root.getHeight());
+            });
+            windowSize("wm size 666x940");
+            long deadline = SystemClock.uptimeMillis() + 20_000;
+            AtomicBoolean checked = new AtomicBoolean();
+            while (!checked.get() && SystemClock.uptimeMillis() < deadline) {
+                screen.onActivity(activity -> {
+                    View root = activity.getWindow().getDecorView();
+                    if (root.getWidth() == original.width() && root.getHeight() == original.height()) return;
+                    GLView cube = activity.findViewById(R.id.glview);
+                    if (!cube.cubeReady() || cube.getWidth() == 0 || cube.getHeight() == 0) return;
+                    assertEquals("Resizing must preserve the current game", game, cube.getGlrenderer().getGameId());
+                    int target = Math.round(48 * activity.getResources().getDisplayMetrics().density);
+                    for (int id : new int[] {R.id.solve, R.id.shuffle, R.id.replay}) {
+                        View action = activity.findViewById(id);
+                        Rect visible = new Rect();
+                        if (!action.getGlobalVisibleRect(visible)) return;
+                        if (visible.width() < target || visible.height() < target) return;
+                    }
+                    checked.set(true);
+                });
+                if (!checked.get()) SystemClock.sleep(100);
+            }
+            assertTrue("Resizing must keep the cube visible and all three controls tappable", checked.get());
+        } finally {
+            windowSize("wm size " + restore);
+        }
+    }
+
+    private String windowSize(String command) throws IOException {
+        ParcelFileDescriptor output = InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation().executeShellCommand(command);
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                new ParcelFileDescriptor.AutoCloseInputStream(output), StandardCharsets.UTF_8))) {
+            StringBuilder response = new StringBuilder();
+            for (String line; (line = reader.readLine()) != null;) {
+                response.append(line).append('\n');
+            }
+            return response.toString();
         }
     }
 
