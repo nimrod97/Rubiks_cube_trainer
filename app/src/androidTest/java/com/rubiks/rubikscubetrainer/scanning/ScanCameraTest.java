@@ -6,8 +6,12 @@ import static org.junit.Assert.assertTrue;
 import android.Manifest;
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.graphics.Bitmap;
 import android.graphics.Rect;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
+import android.view.PixelCopy;
 import android.view.View;
 import android.widget.TextView;
 
@@ -36,7 +40,10 @@ import org.opencv.imgproc.Imgproc;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 @RunWith(AndroidJUnit4.class)
@@ -52,15 +59,61 @@ public class ScanCameraTest {
     };
 
     @Test
+    public void rearCameraRendersOnTheScannerScreen() throws InterruptedException {
+        grantCameraPermission();
+        try (ActivityScenario<ScanningActivity> scanner = ActivityScenario.launch(ScanningActivity.class)) {
+            Handler main = new Handler(Looper.getMainLooper());
+            Bitmap frame = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888);
+            boolean rendered = false;
+            try {
+                long deadline = SystemClock.uptimeMillis() + 15_000;
+                do {
+                    CountDownLatch copied = new CountDownLatch(1);
+                    AtomicInteger result = new AtomicInteger(PixelCopy.ERROR_SOURCE_NO_DATA);
+                    scanner.onActivity(activity -> {
+                        CameraBridgeViewBase camera = activity.findViewById(R.id.javaCameraView);
+                        if (!camera.isShown() || !camera.getHolder().getSurface().isValid()) {
+                            copied.countDown();
+                            return;
+                        }
+                        PixelCopy.request(camera, frame, status -> {
+                            result.set(status);
+                            copied.countDown();
+                        }, main);
+                    });
+                    assertTrue("Camera frame copy should return", copied.await(3, TimeUnit.SECONDS));
+                    rendered = result.get() == PixelCopy.SUCCESS;
+                    if (!rendered) SystemClock.sleep(150);
+                } while (!rendered && SystemClock.uptimeMillis() < deadline);
+                assertTrue("OpenCV should draw frames from the emulator camera", rendered);
+            } finally {
+                frame.recycle();
+            }
+            expectPrompt(scanner, 1, "front");
+            if ("true".equals(InstrumentationRegistry.getArguments().getString("trainerCameraFixture"))) {
+                String ready = InstrumentationRegistry.getInstrumentation().getTargetContext().getString(R.string.scan_ready);
+                long deadline = SystemClock.uptimeMillis() + 6_000;
+                while (!ready.equals(text(scanner, R.id.scan_hint)) && SystemClock.uptimeMillis() < deadline) {
+                    SystemClock.sleep(100);
+                }
+                assertEquals("The rear camera fixture should be recognized", ready, text(scanner, R.id.scan_hint));
+                press(scanner, R.id.saveFaceButton);
+                expectPrompt(scanner, 2, "left");
+            }
+        }
+    }
+
+    @Test
     public void reviewsSixFacesFromCameraFrames() {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
-        String packageName = instrumentation.getTargetContext().getPackageName();
-        instrumentation.getUiAutomation().grantRuntimePermission(packageName, Manifest.permission.CAMERA);
+        grantCameraPermission();
         assertTrue("OpenCV should load on the device", OpenCVLoader.initLocal());
 
         try (ActivityScenario<ScanningActivity> scanner = ActivityScenario.launch(ScanningActivity.class)) {
             useSyntheticFrames(scanner);
             expectPrompt(scanner, 1, "front");
+            feedStableFace(scanner, "WWWWnWWWW");
+            assertEquals(instrumentation.getTargetContext().getString(R.string.scan_hold), text(scanner, R.id.scan_hint));
             feedFrame(scanner, SIDES.get(0));
             press(scanner, R.id.saveFaceButton);
             assertTrue(text(scanner, R.id.scan_hint).contains("Hold still"));
@@ -92,6 +145,12 @@ public class ScanCameraTest {
             capture(scanner, SIDES.get(5));
             verifyReview(instrumentation);
         }
+    }
+
+    private void grantCameraPermission() {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        String packageName = instrumentation.getTargetContext().getPackageName();
+        instrumentation.getUiAutomation().grantRuntimePermission(packageName, Manifest.permission.CAMERA);
     }
 
     private void useSyntheticFrames(ActivityScenario<ScanningActivity> scanner) {
@@ -228,10 +287,12 @@ public class ScanCameraTest {
             };
             try {
                 for (int i = 0; i < stickers.length(); i++) {
+                    int sticker = STICKERS.indexOf(stickers.charAt(i));
+                    if (sticker < 0) continue;
                     int x = 100 + 200 * (i % 3);
                     int y = 100 + 200 * (i / 3);
                     Imgproc.rectangle(frame, new Point(x - 70, y - 70), new Point(x + 70, y + 70),
-                            COLORS[STICKERS.indexOf(stickers.charAt(i))], Imgproc.FILLED);
+                            COLORS[sticker], Imgproc.FILLED);
                 }
                 activity.onCameraFrame(cameraFrame);
             } finally {
