@@ -128,7 +128,8 @@ public class ScanningActivity extends Activity implements CvCameraViewListener2 
         }
         String current = colors.toString();
         boolean wasReady = sampledColors != null;
-        sampledColors = current.equals(previousSample) ? current : null;
+        sampledColors = current.equals(previousSample) && ScanSession.hasRecognizedStickers(current)
+                ? current : null;
         previousSample = current;
         timeOffset = System.currentTimeMillis();
         boolean ready = sampledColors != null;
@@ -237,6 +238,11 @@ public class ScanningActivity extends Activity implements CvCameraViewListener2 
         sampledColors = null;
         previousSample = null;
         timeOffset = 0;
+        runOnUiThread(() -> {
+            if (!isFinishing() && !isDestroyed() && sampledColors == null) {
+                hint.setText(R.string.scan_hold);
+            }
+        });
     }
 
     public void onCameraViewStopped() {
