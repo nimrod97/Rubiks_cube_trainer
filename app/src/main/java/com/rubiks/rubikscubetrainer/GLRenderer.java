@@ -16,6 +16,7 @@ import androidx.annotation.NonNull;
 
 import com.rubiks.rubikscubetrainer.activities.CubeGLActivity;
 import com.rubiks.rubikscubetrainer.activities.PlayingOptionsActivity;
+import com.rubiks.rubikscubetrainer.db.CubeFromDB;
 import com.rubiks.rubikscubetrainer.db.SavedCube;
 import com.rubiks.rubikscubetrainer.matrix.MatrixGrabber;
 import com.rubiks.rubikscubetrainer.scanning.PlayingWithScannedCube;
@@ -173,7 +174,7 @@ public class GLRenderer extends Activity implements GLSurfaceView.Renderer {
         if (this.mode == 1)
             cube = new ScannedCube(textures);
         else if (this.mode == 2)
-            cube = new SavedCube(textures);
+            cube = new SavedCube(textures, ((CubeFromDB) context).getSavedColors());
         else if (mode == 0)
             cube = newVirtualCube();
     }
@@ -257,11 +258,12 @@ public class GLRenderer extends Activity implements GLSurfaceView.Renderer {
     }
 
     public void handleTouch(MotionEvent event) {
-        if (cube.getCubeRepresentationByFaces().equals("UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB") && !solveFlag && mode != 1 && mode != 2 && !solvedByMyselfFlag)
+        if (mode != 1 && mode != 2 && !solveFlag && !solvedByMyselfFlag
+                && cube.getCubeRepresentationByFaces().equals("UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB"))
             solvedByMyself();
         switch (event.getAction()) {
             case MotionEvent.ACTION_DOWN:
-                if (solveFlag) {
+                if (solveFlag || mode == 2) {
                     startDrag(new Point2f(event.getX(), event.getY()));
                     isDragged = true;
                     break;
@@ -284,7 +286,8 @@ public class GLRenderer extends Activity implements GLSurfaceView.Renderer {
                     drag(new Point2f(event.getX(), event.getY()));
                 break;
             case MotionEvent.ACTION_UP:
-                if (cube.getCubeRepresentationByFaces().equals("UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB") && !solveFlag && mode != 1 && mode != 2 && !solvedByMyselfFlag)
+                if (mode != 1 && mode != 2 && !solveFlag && !solvedByMyselfFlag
+                        && cube.getCubeRepresentationByFaces().equals("UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB"))
                     solvedByMyself();
                 isDragged = false;
                 deselectParts();

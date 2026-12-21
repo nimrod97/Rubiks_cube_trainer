@@ -13,6 +13,7 @@ import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
+import androidx.fragment.app.Fragment;
 
 import com.google.android.material.navigation.NavigationView;
 import com.rubiks.rubikscubetrainer.R;
@@ -27,10 +28,12 @@ import com.rubiks.rubikscubetrainer.fragments.StatsFragment;
 
 public class PlayingOptionsActivity extends AppCompatActivity
         implements NavigationView.OnNavigationItemSelectedListener {
-    private static final String SECTION_TITLE = "section_title";
+    private static final String SECTION = "section";
 
     private androidx.appcompat.widget.Toolbar mToolBar;
     private DrawerLayout mDrawerLayout;
+    private NavigationView navigationView;
+    private int currentSection = R.id.home_id;
 
 
     @Override
@@ -40,28 +43,29 @@ public class PlayingOptionsActivity extends AppCompatActivity
 
         setUpToolBarMenu();
         setUpNavigationDrawerMenu();
+        if (savedInstanceState != null) {
+            currentSection = savedInstanceState.getInt(SECTION, R.id.home_id);
+        }
+        updateSelectedSection();
 
         if (savedInstanceState == null) {
             getSupportFragmentManager().beginTransaction().replace(R.id.fragment_container,
                     new HomeFragment()).commit();
-        } else {
-            mToolBar.setTitle(savedInstanceState.getString(SECTION_TITLE, "Home"));
         }
     }
 
     @Override
     protected void onSaveInstanceState(@NonNull Bundle state) {
-        state.putString(SECTION_TITLE, mToolBar.getTitle().toString());
+        state.putInt(SECTION, currentSection);
         super.onSaveInstanceState(state);
     }
 
     private void setUpToolBarMenu() {
         mToolBar = findViewById(R.id.toolbar);
-        mToolBar.setTitle("Home");
     }
 
     private void setUpNavigationDrawerMenu() {
-        NavigationView navigationView = (NavigationView) findViewById(R.id.navView);
+        navigationView = findViewById(R.id.navView);
         mDrawerLayout = (DrawerLayout) findViewById(R.id.drawerLayout);
         navigationView.setNavigationItemSelectedListener(this);
 
@@ -78,27 +82,17 @@ public class PlayingOptionsActivity extends AppCompatActivity
 
     public void openSection(int section) {
         closeDrawer();
+        if (section == currentSection) return;
+        Fragment fragment;
         switch (section) {
             case R.id.home_id:
-                if (mToolBar.getTitle().charAt(0) != 'H') {
-                    mToolBar.setTitle("Home");
-                    getSupportFragmentManager().beginTransaction().replace(R.id.fragment_container,
-                            new HomeFragment()).commit();
-                }
+                fragment = new HomeFragment();
                 break;
             case R.id.learn_id:
-                if (mToolBar.getTitle().charAt(0) != 'L') {
-                    mToolBar.setTitle("Learn More");
-                    getSupportFragmentManager().beginTransaction().replace(R.id.fragment_container,
-                            new LearnFragment()).commit();
-                }
+                fragment = new LearnFragment();
                 break;
             case R.id.stats_id:
-                if (mToolBar.getTitle().charAt(0) != 'S') {
-                    mToolBar.setTitle("Statistics");
-                    getSupportFragmentManager().beginTransaction().replace(R.id.fragment_container,
-                            new StatsFragment()).commit();
-                }
+                fragment = new StatsFragment();
                 break;
             case R.id.privacy_policy_id:
                 try {
@@ -106,11 +100,22 @@ public class PlayingOptionsActivity extends AppCompatActivity
                 } catch (ActivityNotFoundException e) {
                     Toast.makeText(this, R.string.privacy_policy_open_failed, Toast.LENGTH_LONG).show();
                 }
-                break;
+                return;
             case R.id.logout_id:
                 finishAffinity();
-                break;
+                return;
+            default:
+                return;
         }
+        currentSection = section;
+        updateSelectedSection();
+        getSupportFragmentManager().beginTransaction()
+                .replace(R.id.fragment_container, fragment).commit();
+    }
+
+    private void updateSelectedSection() {
+        navigationView.setCheckedItem(currentSection);
+        mToolBar.setTitle(navigationView.getMenu().findItem(currentSection).getTitle());
     }
 
     private void closeDrawer() {
@@ -121,7 +126,7 @@ public class PlayingOptionsActivity extends AppCompatActivity
     public void onBackPressed() {
         if (mDrawerLayout.isDrawerOpen(GravityCompat.START))
             closeDrawer();
-        else if (!"Home".contentEquals(mToolBar.getTitle()))
+        else if (currentSection != R.id.home_id)
             openSection(R.id.home_id);
         else {
             super.onBackPressed();
