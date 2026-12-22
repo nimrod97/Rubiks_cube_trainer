@@ -61,8 +61,13 @@ abstract class HistoryActivity extends AppCompatActivity {
 
             @Override public void onResponse(@NonNull Call call, @NonNull Response response) {
                 try (Response reply = response) {
-                    String body = reply.body() == null ? "error" : reply.body().string().trim();
-                    showResult(call, "error".equals(body) ? null : parse(endpoint, body));
+                    if (!reply.isSuccessful() || reply.body() == null) {
+                        showResult(call, null);
+                        return;
+                    }
+                    String body = reply.body().string().trim();
+                    List<Entry> entries = parse(endpoint, body);
+                    showResult(call, entries.isEmpty() && !body.isEmpty() ? null : entries);
                 } catch (IOException error) {
                     onFailure(call, error);
                 }
@@ -74,7 +79,7 @@ abstract class HistoryActivity extends AppCompatActivity {
         runOnUiThread(() -> {
             if (loading != call || isDestroyed() || isFinishing()) return;
             if (entries == null) {
-                status.setText(R.string.server_unreachable);
+                status.setText(R.string.history_unavailable);
                 retry.setVisibility(View.VISIBLE);
                 return;
             }
