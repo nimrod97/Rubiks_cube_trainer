@@ -119,6 +119,8 @@
     <string name="scan_validating">Checking cube...</string>
     <string name="scan_ready">Ready to capture</string>
     <string name="scan_hold">Hold still with all nine stickers inside the guide.</string>
+    <string name="camera_permission_explanation">Camera access lets the trainer read your cube. You can still practice with a virtual cube.</string>
+    <string name="camera_permission_retry">Allow camera access</string>
     <string name="server_unreachable">Could not reach the server. Check your connection and try again.</string>
     <string name="view_cube">View cube</string>
     <string name="history_loading">Loading game data...</string>

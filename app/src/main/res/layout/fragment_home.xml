@@ -54,6 +54,27 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="18dp"
                 android:text="@string/scan_your_own_cube" />
+
+            <TextView
+                android:id="@+id/scan_permission_hint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:accessibilityLiveRegion="polite"
+                android:text="@string/camera_permission_explanation"
+                android:textColor="@color/trainer_muted"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/scan_permission_retry"
+                style="@style/TrainerButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/camera_permission_retry"
+                android:visibility="gone" />
+
             <Button
                 android:id="@+id/home_learn"
                 style="@style/TrainerButton"

@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.text.InputFilter;
 import android.text.InputType;
@@ -13,8 +14,9 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
@@ -30,41 +32,54 @@ import com.rubiks.rubikscubetrainer.scanning.ScanningActivity;
 // (it's a part of a tool bar)
 
 public class HomeFragment extends Fragment {
-    private Button scan;
-    private Button play;
-    private View view;
+    private final ActivityResultLauncher<String> cameraPermission = registerForActivityResult(
+            new ActivityResultContracts.RequestPermission(), this::onCameraPermissionResult);
 
     @Override
     @Nullable
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
-        view = inflater.inflate(R.layout.fragment_home, container, false);
-        scan = view.findViewById(R.id.scan_button);
-        play = view.findViewById(R.id.play_in_the_app_button);
+        View view = inflater.inflate(R.layout.fragment_home, container, false);
         PlayingOptionsActivity host = (PlayingOptionsActivity) requireActivity();
         view.findViewById(R.id.home_learn).setOnClickListener(button -> host.openSection(R.id.learn_id));
         view.findViewById(R.id.home_history).setOnClickListener(button -> host.openSection(R.id.stats_id));
         Button nameButton = view.findViewById(R.id.edit_player_name);
         updateNameButton(nameButton);
         nameButton.setOnClickListener(button -> editName(nameButton));
-        scan.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                Intent intent = new Intent(getContext(), ScanningActivity.class);
-                if (ContextCompat.checkSelfPermission(getActivity(), Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
-                    startActivity(intent);
-                else
-                    requestPermissions(new String[]{Manifest.permission.CAMERA}, 50);
-            }
-        });
-        play.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                Intent intent = new Intent(getContext(), CubeGLActivity.class);
-                startActivity(intent);
-            }
-        });
+        view.findViewById(R.id.scan_button).setOnClickListener(button -> requestScan());
+        view.findViewById(R.id.scan_permission_retry).setOnClickListener(button ->
+                cameraPermission.launch(Manifest.permission.CAMERA));
+        view.findViewById(R.id.play_in_the_app_button).setOnClickListener(button ->
+                startActivity(new Intent(requireContext(), CubeGLActivity.class)));
         return view;
+    }
+
+    private void requestScan() {
+        if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.CAMERA)
+                == PackageManager.PERMISSION_GRANTED) {
+            onCameraPermissionResult(true);
+        } else if (shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) {
+            onCameraPermissionResult(false);
+        } else {
+            cameraPermission.launch(Manifest.permission.CAMERA);
+        }
+    }
+
+    private void onCameraPermissionResult(boolean granted) {
+        View view = getView();
+        if (view == null) return;
+        View permissionHint = view.findViewById(R.id.scan_permission_hint);
+        View retryPermission = view.findViewById(R.id.scan_permission_retry);
+        boolean canRetry = !granted && shouldShowRequestPermissionRationale(Manifest.permission.CAMERA);
+        permissionHint.setVisibility(granted ? View.GONE : View.VISIBLE);
+        retryPermission.setVisibility(canRetry ? View.VISIBLE : View.GONE);
+        if (granted) {
+            startActivity(new Intent(requireContext(), ScanningActivity.class));
+        } else {
+            View guidance = canRetry ? retryPermission : permissionHint;
+            guidance.post(() -> guidance.requestRectangleOnScreen(
+                    new Rect(0, 0, guidance.getWidth(), guidance.getHeight())));
+        }
     }
 
     private void editName(Button nameButton) {
@@ -97,16 +112,4 @@ public class HomeFragment extends Fragment {
                 : getString(R.string.playing_as, name));
     }
 
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            Intent intent = new Intent(getContext(), ScanningActivity.class);
-            startActivity(intent);
-        } else {
-            Toast.makeText(getActivity(), "You must allow your camera permissions in order to scan your cube!\n " +
-                    "change it in your phone settings", Toast.LENGTH_LONG).show();
-        }
-
-    }
 }
