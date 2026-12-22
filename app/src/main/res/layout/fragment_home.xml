@@ -98,6 +98,24 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="18dp"
                 android:text="@string/edit_player_name" />
+
+            <Button
+                android:id="@+id/save_progress"
+                style="@style/TrainerButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:text="@string/save_progress"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/delete_google_account"
+                style="@style/TrainerButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/google_delete_account"
+                android:visibility="gone" />
         </LinearLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
 </ScrollView>

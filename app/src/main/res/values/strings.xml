@@ -5,6 +5,17 @@
     <string name="saved_cube_drag">Drag the cube to inspect its faces.</string>
     <string name="saved_cube_back">Back to results</string>
     <string name="saved_cube_unavailable">This saved cube could not be displayed.</string>
+    <string name="save_progress">Sign in with Google</string>
+    <string name="google_sign_in_failed">Couldn’t connect your Google account. Try again when you’re online.</string>
+    <string name="google_sign_in_ready">Progress linked to your Google account.</string>
+    <string name="google_sign_out">Sign out</string>
+    <string name="google_signed_out">Signed out. Your saved games are still linked to your Google account.</string>
+    <string name="google_sign_out_failed">Couldn’t sign out. Check your connection and try again.</string>
+    <string name="google_delete_account">Delete trainer account</string>
+    <string name="google_delete_confirm">This permanently deletes your trainer account and its saved games. Confirm with the Google account you linked to the trainer.</string>
+    <string name="google_account_deleted">Your trainer account and its saved games were deleted.</string>
+    <string name="google_delete_failed">Couldn’t confirm account deletion. Check that you selected the linked Google account and try again.</string>
+    <string name="google_sign_in_existing_history">This phone already has guest games. To keep both histories, restore your Google profile on a fresh installation.</string>
     <string name="privacy_policy">Privacy policy</string>
     <string name="privacy_policy_url" translatable="false">https://www.freeprivacypolicy.com/live/29a95316-5e16-4a57-b62c-c143a4765ece</string>
     <string name="privacy_policy_open_failed">A web browser is required to open the privacy policy.</string>
