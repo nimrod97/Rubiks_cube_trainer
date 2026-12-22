@@ -24,6 +24,8 @@ android {
         versionName "4.7"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         targetSdk 36
+        resValue 'string', 'GOOGLE_WEB_CLIENT_ID', providers.gradleProperty('trainerGoogleWebClientId')
+                .orElse(providers.environmentVariable('TRAINER_GOOGLE_WEB_CLIENT_ID')).getOrElse('')
     }
 
     buildTypes {
@@ -53,6 +55,9 @@ android {
 dependencies {
 
     implementation 'androidx.appcompat:appcompat:1.4.2'
+    implementation 'androidx.credentials:credentials:1.5.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.5.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
     implementation 'com.google.android.material:material:1.6.1'
     implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'

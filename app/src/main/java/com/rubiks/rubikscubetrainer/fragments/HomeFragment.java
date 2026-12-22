@@ -14,6 +14,7 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -23,6 +24,7 @@ import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
 import com.rubiks.rubikscubetrainer.R;
+import com.rubiks.rubikscubetrainer.GoogleProfileSignIn;
 import com.rubiks.rubikscubetrainer.PlayerApi;
 import com.rubiks.rubikscubetrainer.activities.CubeGLActivity;
 import com.rubiks.rubikscubetrainer.activities.PlayingOptionsActivity;
@@ -35,6 +37,8 @@ public class HomeFragment extends Fragment {
     private final ActivityResultLauncher<String> cameraPermission = registerForActivityResult(
             new ActivityResultContracts.RequestPermission(), this::onCameraPermissionResult);
 
+    private GoogleProfileSignIn signIn;
+
     @Override
     @Nullable
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
@@ -46,12 +50,58 @@ public class HomeFragment extends Fragment {
         Button nameButton = view.findViewById(R.id.edit_player_name);
         updateNameButton(nameButton);
         nameButton.setOnClickListener(button -> editName(nameButton));
+        Button account = view.findViewById(R.id.save_progress);
+        View delete = view.findViewById(R.id.delete_google_account);
+        updateAccountButtons(view, account);
+        account.setOnClickListener(button -> changeAccount(view, account, nameButton));
+        delete.setOnClickListener(button -> new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.google_delete_account)
+                .setMessage(R.string.google_delete_confirm)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.google_delete_account, (dialog, which) -> {
+                    account.setEnabled(false);
+                    delete.setEnabled(false);
+                    signIn = new GoogleProfileSignIn(requireActivity(), message ->
+                            finishAccountChange(view, account, nameButton, message));
+                    signIn.startDeletion();
+                }).show());
         view.findViewById(R.id.scan_button).setOnClickListener(button -> requestScan());
         view.findViewById(R.id.scan_permission_retry).setOnClickListener(button ->
                 cameraPermission.launch(Manifest.permission.CAMERA));
         view.findViewById(R.id.play_in_the_app_button).setOnClickListener(button ->
                 startActivity(new Intent(requireContext(), CubeGLActivity.class)));
         return view;
+    }
+
+    private void updateAccountButtons(View view, Button account) {
+        boolean linked = PlayerApi.isGoogleLinked(requireContext());
+        account.setText(linked ? R.string.google_sign_out : R.string.save_progress);
+        account.setVisibility(linked || !getString(R.string.GOOGLE_WEB_CLIENT_ID).isEmpty()
+                ? View.VISIBLE : View.GONE);
+        view.findViewById(R.id.delete_google_account).setVisibility(linked ? View.VISIBLE : View.GONE);
+    }
+
+    private void changeAccount(View view, Button account, Button nameButton) {
+        account.setEnabled(false);
+        view.findViewById(R.id.delete_google_account).setEnabled(false);
+        if (PlayerApi.isGoogleLinked(requireContext())) {
+            PlayerApi.signOut(requireContext(), success -> finishAccountChange(view, account, nameButton,
+                    success ? R.string.google_signed_out : R.string.google_sign_out_failed));
+        } else {
+            signIn = new GoogleProfileSignIn(requireActivity(), message ->
+                    finishAccountChange(view, account, nameButton, message));
+            signIn.start();
+        }
+    }
+
+    private void finishAccountChange(View view, Button account, Button nameButton, int message) {
+        if (getView() != view) return;
+        signIn = null;
+        account.setEnabled(true);
+        view.findViewById(R.id.delete_google_account).setEnabled(true);
+        updateAccountButtons(view, account);
+        updateNameButton(nameButton);
+        if (message != 0) Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show();
     }
 
     private void requestScan() {
@@ -80,6 +130,15 @@ public class HomeFragment extends Fragment {
             guidance.post(() -> guidance.requestRectangleOnScreen(
                     new Rect(0, 0, guidance.getWidth(), guidance.getHeight())));
         }
+    }
+
+    @Override
+    public void onDestroyView() {
+        if (signIn != null) {
+            signIn.cancel();
+            signIn = null;
+        }
+        super.onDestroyView();
     }
 
     private void editName(Button nameButton) {
