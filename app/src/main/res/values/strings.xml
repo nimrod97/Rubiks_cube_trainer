@@ -125,6 +125,7 @@
     <string name="view_cube">View cube</string>
     <string name="history_loading">Loading game data...</string>
     <string name="history_empty">No games to show yet.</string>
+    <string name="history_unavailable">Couldn’t load these results. Try again.</string>
     <string name="history_moves">%1$s moves</string>
     <string name="history_physical">Physical cube</string>
     <string name="history_virtual">Virtual cube</string>
